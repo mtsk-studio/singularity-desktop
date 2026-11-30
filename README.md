@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="SingularityDesktop/WebWallpaper/app-icon.png" width="128" alt="Official Singularity application icon">
+  <img src="docs/media/app-icon-tilted.png" width="224" alt="Official Singularity application icon">
 </p>
 
-<h1 align="center">Singularity Interactive Desktop</h1>
+<h1 align="center">Singularity</h1>
 
 <p align="center">
-  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><img src="docs/media/singularity-banner.jpg" alt="Singularity  -  Interactive Desktop. Bring the gravity of a black hole to your Windows desktop." width="100%"></a>
+  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><img src="docs/media/singularity-banner.png" alt="Singularity  -  Interactive Desktop. Bring the gravity of a black hole to your Windows desktop." width="100%"></a>
 </p>
 
 <p align="center"><b>More than a wallpaper. A desktop with gravity.</b><br>
