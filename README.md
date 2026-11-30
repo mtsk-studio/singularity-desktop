@@ -5,7 +5,7 @@
 <h1 align="center">Singularity</h1>
 
 <p align="center">
-  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><img src="docs/media/singularity-banner.png" alt="Singularity  -  Interactive Desktop. Bring the gravity of a black hole to your Windows desktop." width="100%"></a>
+  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><img src="docs/media/singularity-banner-animated.webp" alt="Singularity  -  Interactive Desktop. Bring the gravity of a black hole to your Windows desktop." width="100%"></a>
 </p>
 
 <p align="center"><b>More than a wallpaper. A desktop with gravity.</b><br>
