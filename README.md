@@ -1,25 +1,31 @@
-﻿<p align="center">
-  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><img src="docs/media/singularity-banner.jpg" alt="Singularity — Interactive Desktop. Bring the gravity of a black hole to your Windows desktop." width="100%"></a>
+<p align="center">
+  <img src="SingularityDesktop/WebWallpaper/app-icon.png" width="128" alt="Official Singularity application icon">
+</p>
+
+<h1 align="center">Singularity Interactive Desktop</h1>
+
+<p align="center">
+  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><img src="docs/media/singularity-banner.jpg" alt="Singularity  -  Interactive Desktop. Bring the gravity of a black hole to your Windows desktop." width="100%"></a>
 </p>
 
 <p align="center"><b>More than a wallpaper. A desktop with gravity.</b><br>
 Transform Windows into an interactive cosmic environment with cinematic black-hole effects, local processing and a customizable rendering studio.</p>
 
 <p align="center">
-  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><b>Download</b></a> ·
-  <a href="#features">Features</a> ·
-  <a href="#install">Install</a> ·
-  <a href="#performance">Performance</a> ·
-  <a href="#development">Development</a>
+  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><b>Download</b></a>  |
+  <a href="#features">Features</a>  |
+  <a href="#install">Install</a>  |
+  <a href="#performance">Performance</a>  |
+  <a href="#development">Development</a> | <a href="#contributing">Contributing</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/mtsk-studio/singularity-desktop/actions/workflows/build.yml"><img alt="Windows build" src="https://github.com/mtsk-studio/singularity-desktop/actions/workflows/build.yml/badge.svg"></a>
-  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mtsk-studio/singularity-desktop?style=flat-square&color=397ac5"></a>
-  <a href="https://github.com/mtsk-studio/singularity-desktop/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/mtsk-studio/singularity-desktop/total?style=flat-square&color=397ac5"></a>
-  <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-397ac5?style=flat-square">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-397ac5?style=flat-square"></a>
-  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-397ac5?style=flat-square">
+  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mtsk-studio/singularity-desktop?style=flat-square&color=b98b43"></a>
+  <a href="https://github.com/mtsk-studio/singularity-desktop/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/mtsk-studio/singularity-desktop/v1.0.0/Singularity-Setup.exe?style=flat-square&color=b98b43"></a>
+  <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-b98b43?style=flat-square">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-b98b43?style=flat-square"></a>
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-b98b43?style=flat-square">
 </p>
 
 ---
@@ -28,7 +34,7 @@ Transform Windows into an interactive cosmic environment with cinematic black-ho
 
 <table>
 <tr><td width="50%"><img src="docs/media/edge-preview.jpg" width="100%" alt="Edge-view bundled black-hole artwork"></td><td width="50%"><img src="docs/media/top-preview.jpg" width="100%" alt="Top-view bundled black-hole artwork"></td></tr>
-<tr><td align="center"><b>Edge view</b> — cinematic accretion disk</td><td align="center"><b>Top view</b> — orbital perspective</td></tr>
+<tr><td align="center"><b>Edge view</b>  -  cinematic accretion disk</td><td align="center"><b>Top view</b>  -  orbital perspective</td></tr>
 </table>
 
 <sub>Actual bundled artwork illustrating the two renderer perspectives.</sub>
@@ -111,11 +117,15 @@ For an installer, obtain the official [Microsoft WebView2 Evergreen Bootstrapper
 
 Generated binaries, personal settings and local audit files are excluded from the source repository.
 
+## Contributing
+
+Bug reports, compatibility feedback, documentation improvements and focused code contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
+
 ## License & credits
 
 Original project code and creator-owned artwork are available under the [MIT License](LICENSE). Third-party recordings and components retain their separate terms; see [Third-party notices](THIRD-PARTY-NOTICES.md) and [audio credits](SingularityDesktop/WebWallpaper/audio/CREDITS.txt).
 
 The original black-hole artwork was created using a custom simulation. Singularity is independently developed by MTSK Studio.
 
-<p align="center"><a href="https://github.com/mtsk-studio">MTSK Studio</a> · <a href="https://www.instagram.com/mtsk.studio/">Instagram</a></p>
+<p align="center"><a href="https://github.com/mtsk-studio">MTSK Studio</a>  |  <a href="https://www.instagram.com/mtsk.studio/">Instagram</a></p>
 
