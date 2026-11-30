@@ -1,0 +1,373 @@
+﻿{
+    "schema":  2,
+    "assets":  [
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/app-icon.png",
+                       "sha256":  "7B1AD57AD0C1E8E0414A4048BDA4D835A22349E5BE70F66B0A71091FAFC3102A",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator confirmed original black-hole simulation generated in Google Colab; derivative project graphics are original. README.md documents provenance."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/app.ico",
+                       "sha256":  "6313917F83E8821F185099F0255394984B1C2D4077017BF634C4BAF85580A22E",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator confirmed original black-hole simulation generated in Google Colab; derivative project graphics are original. README.md documents provenance."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/close-hole-atlas.png",
+                       "sha256":  "44F02E4FCF367D9807B1A3E726E5E6994EA9A018DC117A65F7DA7F46C47FD14F",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/edge-fast.webm",
+                       "sha256":  "D7707D9EEDE3D873E11A7B17636A4240DDFFE09320B329A850453E707640E92F",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator confirmed original black-hole simulation generated in Google Colab; derivative project graphics are original. README.md documents provenance."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/edge-preview.jpg",
+                       "sha256":  "881053FF336D2EA692F50AD44C10AB9E476D86920F7734CF5D4266C8E06FEEFB",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator confirmed original black-hole simulation generated in Google Colab; derivative project graphics are original. README.md documents provenance."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/edge-star-mask.png",
+                       "sha256":  "D3A20350FE91CC84D59742736DD91AAAC248CDC27FC2513FBAC2DA68A8735801",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator confirmed original black-hole simulation generated in Google Colab; derivative project graphics are original. README.md documents provenance."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/top-fast.webm",
+                       "sha256":  "8BF23A9FC3C7EE45035F2B8D14EA6A2F0BAF6E69D328961740127E27081E0FA8",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator confirmed original black-hole simulation generated in Google Colab; derivative project graphics are original. README.md documents provenance."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/top-preview.jpg",
+                       "sha256":  "D9B1B3097F6AF55D94EC22F9A7ECD49509E047C48D15FF72FFD446AE422210F6",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator confirmed original black-hole simulation generated in Google Colab; derivative project graphics are original. README.md documents provenance."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/top-star-mask.png",
+                       "sha256":  "2C16645A8D9BC916B51A2F86F2F62D5AF31A06BFC3A9F7C3A5A256732C280D16",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator confirmed original black-hole simulation generated in Google Colab; derivative project graphics are original. README.md documents provenance."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/devour-125.wav",
+                       "sha256":  "DCB573B4D6043B45ECF030426F7FBA5EF795B82200329DA73415FFE8BC7410F4",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/devour-150.wav",
+                       "sha256":  "130E8F6BB23088B790CA59CFB12833869C50F3C9E08441E894779EEE3601DE2E",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/devour-175.wav",
+                       "sha256":  "9C5172C09B8A821BE3140135A5EDD25ACFAF2599F4DFB2BB62706CD64722A169",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/devour-200.wav",
+                       "sha256":  "4D938D7E639676986C460A092D77503961BFE2D462339AE8F2B49FCC31C0E48F",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/devour-50.wav",
+                       "sha256":  "C5B6D83A428900910977A8B1D1CA5819136A4EFF7C1B3108FD984EC9FBAF04A5",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/devour-75.wav",
+                       "sha256":  "6BC20BA812EA88C4641A6508C585C39E2ADA2A4400CE036ECFF21B90B1215EC9",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/devour.wav",
+                       "sha256":  "3A91119E576145A7AAD43A3ECF89ACC9D54C3FC51FF02DF941EE8180D373E254",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/icon-direct-in.wav",
+                       "sha256":  "E89CA924996423EDAC8662A49875583D99B3180B8A13A892C62595B1EAC45E64",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/icon-edge-in.wav",
+                       "sha256":  "767E6F4B4DFB8AC23E8EC67067566024F7CF0DB9241A721B029EF75BE0D860AE",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/icon-edge-out.wav",
+                       "sha256":  "8F9541B30E4FC67E974ACD4AF477D861814AC8CC00C89232616DB1D7117E6478",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Original synthesized soft air-release sound, no external recording."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/icon-top-in.wav",
+                       "sha256":  "88A6DAFD04A1DECB1E8ED7DBCEF8E0915E99610535969EE48F8234165EC01EF9",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/icon-top-out.wav",
+                       "sha256":  "8F9541B30E4FC67E974ACD4AF477D861814AC8CC00C89232616DB1D7117E6478",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Original synthesized soft air-release sound, no external recording."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-125.wav",
+                       "sha256":  "40C8C7FA6DB8E82ED88BE18642D6457464144D4F29DF16BFEC18E8DF0C36A73E",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-150.wav",
+                       "sha256":  "3661BC252F9287B3BCC36C398F5D0E4C371409B6DD2DD6446BDB57D18D4E24C3",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-175.wav",
+                       "sha256":  "788C7F8BE318F66751F78EC3441A8E18610E46C14A6A90CE648511548FD6C151",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-200.wav",
+                       "sha256":  "2C1CA36BA82EDF0E271FFCCACE8F8FD4BDA37044EEA1628135275420A87A15A9",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-50.wav",
+                       "sha256":  "E39AEEBF1F1A8B39533C1D5C2A05515D474AC60A73DE473EFA17151B3069E9D1",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-75.wav",
+                       "sha256":  "0C15B7DC90AD1262BF8BA59BB140EA9049808B5DEB0CF881B77BC33F2509748A",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-125.wav",
+                       "sha256":  "9EB6D150B24467368BCE45774CFB029FEB3FAB823C1E186A037E5929A9FF4E91",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-150.wav",
+                       "sha256":  "38FC1F1535EC99E8885A90B209D1EBFB7FC5092DFDB4BB2B3CB13D3898B43240",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-175.wav",
+                       "sha256":  "04AD5645C01E0B575447CBB70EE178A4102D40B77D1F6A671293DDE7E99B71E0",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-200.wav",
+                       "sha256":  "587A9C5C61CD21A773BB05EB83E68DCAFB777623118FCA07EB479B4FA186ED19",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-50.wav",
+                       "sha256":  "FD24F3FB1768A2EED05C8E11C501059323666940C9B5C6D42E31CC1BF966F6D6",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-75.wav",
+                       "sha256":  "414A1DC123E0F3D78B721ADFB450CC261B02D6FA576E8FBB30DB01BACD8C8282",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx.wav",
+                       "sha256":  "8FB8CB4C2CBE5F7DBC9268E229AF66A5E1AD63D3BDDEFD50AD8CEE9114D780BB",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/rebirth.wav",
+                       "sha256":  "98C2FA5DD1427C8FF5C7F880390D43DE5CF56E490E875D9D9A9F0B3A36B77984",
+                       "status":  "review-required",
+                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
+                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
+                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/void.wav",
+                       "sha256":  "747C63F0BE665292A965B7AEBA239A132FDB5528CD8D50705C11258466D76002",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator-confirmed original media; derivative atlas or audio speed variant, documented in README and audio credits."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/audio/window-close-sparkle.wav",
+                       "sha256":  "B48A3E1E7B95A29891FE736AB21923D6E7711330C1FF7F9DF0D4C6DC9E1DD137",
+                       "status":  "approved",
+                       "rightsHolder":  "MLaudio / creator supplied slowed copy",
+                       "license":  "CC0 1.0",
+                       "evidence":  "Freesound 511485; exact user-supplied WAV hash recorded in audio CREDITS.txt"
+                   },
+                   {
+                       "path":  "Installer/wizard-hero.png",
+                       "sha256":  "2E470CD37955F3554147C22C84764EC2D06EE5EA8C31066D8A63AE7C8AAF09CE",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator confirmed original black-hole simulation generated in Google Colab; derivative project graphics are original. README.md documents provenance."
+                   },
+                   {
+                       "path":  "Installer/wizard-mark.png",
+                       "sha256":  "109D0FAC0BF347FC987DB9045733C072C6D1DEBEDBB0B842D75968198A85438B",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Creator confirmed original black-hole simulation generated in Google Colab; derivative project graphics are original. README.md documents provenance."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/rupture-volume-atlas.png",
+                       "sha256":  "13957E4B9CFFF82D329FF1489521CD80787153DA6723B5503A3F61E7FAFFB62E",
+                       "status":  "approved",
+                       "rightsHolder":  "Project creator (original procedural output)",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Generated locally with deterministic 3D volume integration; 48 RGBA frames, 44 depth slices per frame. Source: Release/Generate-RuptureVolume.py. No third-party media."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/edge-half.mp4",
+                       "sha256":  "6A23C3A6CDF8FF5CAB7C8B677E269F56F44CB9866C2873B4FF23AAB2A6A765C3",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Offline 60 FPS temporal interpolation and 1440px resampling of the creator-owned original WebM; generated by Release/Generate-SmoothVideo.py."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/edge-quarter.mp4",
+                       "sha256":  "48C0EC338546631CF6EAB02727CFAAC9B97A39457FF27F12B7F07610625B117A",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Offline 60 FPS temporal interpolation and 1440px resampling of the creator-owned original WebM; generated by Release/Generate-SmoothVideo.py."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/edge-smooth.mp4",
+                       "sha256":  "5D417E67E75D43430D6DD8CE2B569517A74B5344E882829402A87DE71A33E20F",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Offline 60 FPS temporal interpolation and 1440px resampling of the creator-owned original WebM; generated by Release/Generate-SmoothVideo.py."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/top-half.mp4",
+                       "sha256":  "94DE46C94343B83E1E42868F6F5D67A3B8DA08DFF4A75B27A1901027AE48EA0D",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Offline 60 FPS temporal interpolation and 1440px resampling of the creator-owned original WebM; generated by Release/Generate-SmoothVideo.py."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/top-quarter.mp4",
+                       "sha256":  "E8E2136C9FBB1E088F4724A82E1BBDB953350F6E381C928EAC94CCCE8CD8BC48",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Offline 60 FPS temporal interpolation and 1440px resampling of the creator-owned original WebM; generated by Release/Generate-SmoothVideo.py."
+                   },
+                   {
+                       "path":  "SingularityDesktop/WebWallpaper/top-smooth.mp4",
+                       "sha256":  "CC17E474F305BD313D80BAAB82C127808BA4CB6A8A2EA395DB01B3659E5A72AF",
+                       "status":  "approved",
+                       "rightsHolder":  "Singularity Desktop project creator",
+                       "license":  "MIT (creator-owned original)",
+                       "evidence":  "Offline 60 FPS temporal interpolation and 1440px resampling of the creator-owned original WebM; generated by Release/Generate-SmoothVideo.py."
+                   }
+               ]
+}

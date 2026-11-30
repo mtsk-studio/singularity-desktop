@@ -1,0 +1,57 @@
+name: Windows build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Locate Inno Setup 6
+        shell: pwsh
+        run: |
+          $paths = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe")
+          $iscc = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$iscc) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+            $iscc = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (!$iscc) { throw 'Inno Setup 6 compiler not found' }
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+      - name: Download official WebView2 bootstrapper
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile Installer/MicrosoftEdgeWebview2Setup.exe
+          $sig = Get-AuthenticodeSignature Installer/MicrosoftEdgeWebview2Setup.exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'Bootstrapper signature invalid' }
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          ./Release/Build-Local.ps1 -ISCC $env:ISCC
+          if (!(Test-Path publish/LICENSE)) { throw 'MIT license missing' }
+          $version = ([xml](Get-Content SingularityDesktop/SingularityDesktop.csproj -Raw)).Project.PropertyGroup.Version
+          if ((Get-Item dist/Singularity-Setup.exe).VersionInfo.ProductVersion.Trim() -ne $version) { throw 'Installer version mismatch' }
+          if ((Get-FileHash dist/Singularity-Setup.exe).Hash -ne (Get-Content dist/SHA256SUMS.txt).Split(' ')[0]) { throw 'Checksum mismatch' }
+      - name: Upload installer and checksums
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: singularity-windows-x64
+          path: |
+            dist/Singularity-Setup.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

@@ -1,0 +1,692 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;overflow:hidden;background:#000}canvas{position:absolute;inset:0;display:block;width:100vw;height:100vh;pointer-events:none}#c{z-index:4}#edge-gpu{z-index:3;pointer-events:none}#effect-ring{position:absolute;z-index:5;pointer-events:none;left:0;top:0;width:100vw;height:100vh;overflow:visible}#stars,#plain-stars,#orbit-stars{z-index:1}#orbit-stars{display:none}#space-env,#space-rocks{z-index:1}.devour-clean-capture #space-rocks{visibility:hidden!important}.devour-clean-capture #orbit-stars{visibility:hidden!important}#plain-stars{display:none}.devour-clean-capture #stars{display:none}.devour-clean-capture #plain-stars{display:block}.hole{position:absolute;left:50%;top:50%;width:1440px;height:1440px;transform-origin:50% 50%;transform:translate(-50%,-50%) scale(.4);will-change:transform,opacity;pointer-events:none;opacity:0;z-index:2;object-fit:contain;mask-size:100% 100%;mask-repeat:no-repeat;mask-mode:alpha}.hole.active{opacity:1}.devour-clean-capture .hole{visibility:hidden!important}#gravity-trails{z-index:3}#gravity-render{position:absolute;inset:auto;z-index:2;display:none;image-rendering:auto}.devour-clean-capture #gravity-render,.devour-clean-capture #gravity-trails{visibility:hidden!important}</style></head><body><canvas id="stars"></canvas><canvas id="plain-stars"></canvas><canvas id="orbit-stars"></canvas><canvas id="space-env"></canvas><canvas id="space-rocks"></canvas><canvas id="gravity-trails"></canvas><canvas id="c"></canvas><svg id="effect-ring" xmlns="http://www.w3.org/2000/svg"><circle id="effect-ring-circle" fill="none" stroke="#ebd399" stroke-width="2" stroke-dasharray="6 6" style="display:none"/></svg><svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="disc-bloom" color-interpolation-filters="sRGB" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur"/><feComponentTransfer in="blur" result="bloom"><feFuncR id="bloom-r" type="linear" slope="0"/><feFuncG id="bloom-g" type="linear" slope="0"/><feFuncB id="bloom-b" type="linear" slope="0"/></feComponentTransfer><feBlend in="SourceGraphic" in2="bloom" mode="screen"/></filter></defs></svg><script src="singularity-audio.js"></script><script src="gravity-renderer.js"></script><script src="space-environment.js"></script><script>
+"use strict";
+const c=document.getElementById('c'),g=c.getContext('2d',{alpha:true});
+const V={edge:document.createElement('video'),top:document.createElement('video')},P={},fallbackMasks={};for(const k of Object.keys(V)){const m=new Image();m.src=k+'-star-mask.png';fallbackMasks[k]=m;}
+for(const k of Object.keys(V)){let v=V[k];v.muted=true;v.loop=true;v.playsInline=true;v.preload='metadata';v.className='hole';v.style.maskImage='url('+k+'-star-mask.png)';v.poster=k+'-preview.jpg';v.src=k+'-fast.webm';document.body.append(v);v.load();let p=new Image();p.src=k+'-preview.jpg';p.className='hole';p.style.maskImage='url('+k+'-star-mask.png)';document.body.append(p);P[k]=p;}
+let s={size:28,rotation:0,style:'edge',stars:260,cx:.5,cy:.5,radiusRatio:100/1080,ring:false,active:false},last=performance.now(),busy=false,connected=false,style='',dirty=true,drawn=0,settingsKey='',eventClock=0,eventKey=-1;
+let icon=new Image(),glow,quality=1,activeParticleColor=[255,255,255];const eventAssets=new Map();const sfx=window.SingularityAudio;sfx.preload(["icon-edge-in","icon-top-in","icon-direct-in","icon-edge-out","icon-top-out"]);
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t),tau=2*Math.PI;
+const randoms=Array.from({length:400000},(_,i)=>{let x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)});
+const random=i=>randoms[((i%randoms.length)+randoms.length)%randoms.length];
+function rgb(hex){let a=parseInt((hex||'#ffffff').slice(1),16);return [(a>>16)&255,(a>>8)&255,a&255]}
+function color(col,a){return 'rgba('+col.join(',')+','+clamp(a)+')'}
+function sprite(hex){let cv=document.createElement('canvas');cv.width=cv.height=64;let ctx=cv.getContext('2d'),r=rgb(hex),gr=ctx.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,color(r,1));gr.addColorStop(.12,color(r,.95));gr.addColorStop(.35,color(r,.35));gr.addColorStop(1,color(r,0));ctx.fillStyle=gr;ctx.fillRect(0,0,64,64);return cv}
+let priorBattery=false,gpu=null,gpuCanvas=null,gpuActive=false,gpuAttempt="",gpuClock=0,gpuLast=0,gpuStatsTime=0,gpuStatsFrames=0,gpuStatsBusy=0,gpuRenderKey="",renderPolicyKey="",lastRenderStatus="",frameLast=0,frameCap=0,gpuAutoTier=0,gpuStable=0,gpuAutoCeiling=0;
+const qualityTiers=["720p","1080p","1440p","4k","8k","16k"],qualityPixels=[720,1080,1440,2160,4320,8640];
+const qualityIndex=q=>Math.max(0,qualityTiers.indexOf(q||"1080p"));
+let gpuLastCompleted=0,gpuProgressTime=0,gpuHeartbeat=0,reportedTier="";
+function gpuHealth(now){
+ if(!window.chrome||!chrome.webview||now-gpuHeartbeat<800)return;gpuHeartbeat=now;
+ try{chrome.webview.postMessage("render-health:"+JSON.stringify({requested:s.renderer||"video",quality:s.gpuQuality||"1080p",active:gpuActive,settled:gpuActive&&gpuSamples.length>=6&&gpuCandidate>=Math.min(qualityIndex(s.gpuQuality),gpuAutoCeiling),completed:gpu?.progress||0,paused:!!s.renderPaused||!!s.batteryRestricted,actual:gpuActive?(gpu?.actualResolution||0):0,tier:gpuActive?gpuEffective:"testing",fps:gpuActive?gpuMeasuredFps:0,adapter:gpu?.adapter||""}));}catch{}
+}
+function statusRender(text){if(text===lastRenderStatus)return;lastRenderStatus=text;try{if(window.chrome&&chrome.webview)chrome.webview.postMessage("render-status:"+text);}catch{}}
+function detailFilter(){const a=[],contrast=clamp(Number(s.contrast??100),50,180)/100,saturation=clamp(Number(s.saturation??100),0,200)/100,hue=clamp(Number(s.hueShift??0),-180,180);if(contrast!==1)a.push("contrast("+contrast+")");if(saturation!==1)a.push("saturate("+saturation+")");if(hue!==0)a.push("hue-rotate("+hue+"deg)");return a.join(" ")||"none";}
+function starFilter(){const b=clamp(Number(s.starBrightness??100),0,200)/100;return b===1?"none":"brightness("+b+")";}
+function discSpan(k=style){return k==="edge"?clamp(Number(s.discSpan??100),70,160)/100:1;}
+function displayDisk(W,H,k=style){const ang=k==="edge"?(Number(s.rotation)||0)*Math.PI/180:0,span=discSpan(k),ratio=k==="edge"?.62:1;const x=Math.abs(Math.cos(ang))*span+Math.abs(Math.sin(ang))*ratio,y=Math.abs(Math.sin(ang))*span+Math.abs(Math.cos(ang))*ratio;return Math.min(W*(s.size||28)/100,W*.96/Math.max(.01,x),H*.96/Math.max(.01,y));}
+function visualFilter(){
+ const hue={original:0,amber:0,blue:172,violet:225,white:0,red:-32}[s.palette||"original"]??0;
+ const temp=clamp(((s.temperature??5500)-5500)/6500,-1,1),shift=hue+temp*38;
+ const bright=clamp(Number(s.brightness??100),25,160)/100,gl=clamp(Number(s.glow??100),0,200);
+ const a=[];if(s.palette==="red")a.push("grayscale(1)","sepia(1)","saturate(3.2)","hue-rotate(-39deg)");else if(Math.abs(shift)>.1)a.push("hue-rotate("+shift+"deg)");if(s.palette==="white")a.push("saturate(0.08)");if(bright!==1||gl<100)a.push("brightness("+(bright*(gl<100?.65+.35*gl/100:1))+")");
+ if(gl>100){for(const k of ["r","g","b"])document.getElementById("bloom-"+k).setAttribute("slope",((gl-100)/100*.85).toFixed(3));a.push("url(#disc-bloom)");}
+ const detail=detailFilter();if(detail!=="none")a.push(detail);return a.length?a.join(" "):"none";
+}
+function removeGpu(){clearGpuHold();if(gpuPumpTimer){clearTimeout(gpuPumpTimer);gpuPumpTimer=0;}gpuProbeTarget=0;gpuEffective="";gpuMeasuredFps=0;if(gpu)try{gpu.dispose()}catch{}gpu=null;gpuLastCompleted=0;gpuProgressTime=0;reportedTier="";if(gpuCanvas)gpuCanvas.remove();gpuCanvas=null;gpuActive=false;}
+function chooseStyle(k){k=k==="top"?"top":"edge";if(k===style)return;style=k;dirty=true;updateVisuals();}
+function renderMode(){
+ const requested=s.renderer||"video",battery=!!s.batteryRestricted,staticMode=requested==="static"||(battery&&!s.active&&!s.hold),paused=!!s.renderPaused&&!s.active&&!s.hold;
+ if(priorBattery&&!battery)gpuAttempt="";priorBattery=battery;
+ const wantsGpu=s.holeEnabled!==false&&!staticMode&&!battery&&(requested==="procedural"||requested==="auto");
+ const attempt=[requested,s.gpuQuality||"1080p",s.renderFps||30].join(":");
+ if(!wantsGpu){if(gpu)removeGpu();if(requested!=="procedural"&&requested!=="auto")gpuAttempt="";}
+ else if(gpu&&attempt!==gpuAttempt&&gpuActive&&gpuEffective===s.gpuQuality&&gpuAttempt.split(":")[0]===requested&&gpuAttempt.split(":")[2]===String(s.renderFps||30)){gpuAttempt=attempt;gpuAutoCeiling=qualityIndex(s.gpuQuality);}
+ else if(gpu&&attempt!==gpuAttempt){removeGpu();gpuAttempt="";renderPolicyKey="";renderMode();return;}
+ else if(!gpu&&!paused&&attempt!==gpuAttempt){
+  gpuAttempt=attempt;
+  try{
+   gpuCanvas=document.createElement("canvas");gpuCanvas.id="gravity-render";document.body.append(gpuCanvas);
+   gpu=new GravityRenderer(gpuCanvas,statusRender);gpu.probeSize=384;const requestedAdapter=s.gpuAdapter||"auto";if(requestedAdapter!=="auto"&&requestedAdapter!=="cpu"){const device=requestedAdapter.split(":")[1];if(!device||!gpu.adapter.toLowerCase().includes("0x"+device.padStart(8,"0").toLowerCase()))throw new Error("Selected GPU could not be verified: "+gpu.adapter);}
+   // Auto is conservative; it requires a recognized discrete renderer. Explicit opt-in may try any hardware.
+   
+   gpuStatsTime=performance.now();gpuStatsFrames=0;gpuStatsBusy=0;gpuClock=0;gpuLast=0;gpuRenderKey="";gpuLastCompleted=0;gpuProgressTime=0;reportedTier="";gpuAutoTier=0;gpuStable=0;gpuAutoCeiling=qualityIndex(s.gpuQuality);gpuCandidate=0;gpuProbeTarget=0;gpuSamples=[];gpuNextFrame=0;gpuLastPresent=0;
+  }catch(e){removeGpu();statusRender("Video fallback: "+e.message);if(requested==="procedural")try{window.chrome?.webview?.postMessage("render-failed:"+e.message);}catch{}}
+ }
+ const mode=staticMode?"static":(gpuActive||holdGpu)?"procedural":"video",key=[style,mode,paused,s.holeEnabled,V[style].readyState>=2,s.palette,s.temperature,s.brightness,s.glow,s.contrast,s.saturation,s.hueShift,s.starBrightness,s.discSpan].join(":");
+ if(key!==renderPolicyKey){renderPolicyKey=key;const filter=visualFilter();
+  for(const k of Object.keys(V)){
+   const selected=s.holeEnabled!==false&&k===style,play=selected&&mode==="video"&&!paused;
+   V[k].classList.toggle("active",selected&&mode==="video"&&V[k].readyState>=2);P[k].classList.toggle("active",selected&&(mode==="static"||mode==="video"&&V[k].readyState<2));
+   V[k].style.filter=P[k].style.filter=filter;
+   if(play){if(V[k].paused)V[k].play().catch(()=>{});}else if(!V[k].paused)V[k].pause();
+  }
+  if(holdGpu)holdGpu.style.display=mode==="procedural"&&s.holeEnabled!==false?"block":"none";if(gpuCanvas){gpuCanvas.style.display=gpuActive?"block":"none";gpuCanvas.style.filter=detailFilter();}for(const id of ["stars","plain-stars","orbit-stars"])document.getElementById(id).style.filter=starFilter();
+  if(s.holeEnabled===false)statusRender("Space environment (no black hole)");else if(!gpu&&(!wantsGpu||staticMode))statusRender(mode==="static"?"Static poster renderer":"Classic video renderer"+(paused?" (fullscreen paused)":""));
+ }
+}
+let gpuPumpTimer=0,gpuNextFrame=0,gpuCandidate=0,gpuSamples=[],gpuLastPresent=0,gpuTrialStart=0,gpuEffective="",gpuMeasuredFps=0,gpuProbeTarget=0;
+function requestGpuPump(){if(!gpuPumpTimer&&gpu&&!s.renderPaused&&!s.batteryRestricted)gpuPumpTimer=setTimeout(gpuPump,0);}
+let holdGpu=null;
+function clearGpuHold(){if(holdGpu){holdGpu.remove();holdGpu=null;}}
+function resetTrial(tier){if(gpuActive&&gpuCanvas){clearGpuHold();holdGpu=document.createElement("canvas");const n=Math.min(1440,gpuCanvas.width);holdGpu.width=n;holdGpu.height=Math.round(gpuCanvas.height*n/gpuCanvas.width);holdGpu.getContext("2d").drawImage(gpuCanvas,0,0,holdGpu.width,holdGpu.height);holdGpu.style.cssText=gpuCanvas.style.cssText;holdGpu.style.position="absolute";holdGpu.style.inset="auto";holdGpu.style.zIndex="2";holdGpu.style.display="block";document.body.append(holdGpu);}gpuCandidate=tier;gpuProbeTarget=qualityPixels[tier];gpu.probeSize=Math.min(384,gpuProbeTarget);gpuSamples=[];gpuTrialStart=performance.now();gpuNextFrame=0;gpuLastPresent=0;gpuEffective="";gpuMeasuredFps=0;gpuActive=false;renderPolicyKey="";renderMode();}
+function gpuPump(){
+ gpuPumpTimer=0;if(!gpu||s.renderPaused||s.batteryRestricted)return;
+ const now=performance.now(),limit=clamp(Number(s.renderFps??30),15,1000);
+ const dt=gpuLast?Math.max(0,Math.min(.25,(now-gpuLast)/1000)):0;gpuLast=now;
+ gpuClock+=dt*clamp(Number(s.lightSpeed??100),0,300)/100;
+ try{
+  const ceiling=qualityIndex(s.gpuQuality),target=qualityPixels[gpuCandidate];
+  if(!gpuProbeTarget)resetTrial(0);
+  if(!gpu.job&&!gpu.fence&&now<gpuNextFrame){gpuPumpTimer=setTimeout(gpuPump,Math.min(10,gpuNextFrame-now));return;}
+  const q={style,size:s.size,displayDisk:displayDisk(innerWidth,innerHeight),discSpan:s.discSpan,rotation:s.rotation,temperature:s.temperature,brightness:s.brightness,glow:s.glow,palette:s.palette,discStyle:s.discStyle,time:gpuClock,quality:qualityTiers[gpuCandidate],activity:s.gravityStrength||0};
+  const before=gpu.completedFrames;
+  if(!gpu.render(q,innerWidth,innerHeight))throw new Error("GPU context lost");
+  if((gpu.progress||0)!==gpuLastCompleted||!gpuProgressTime){gpuLastCompleted=gpu.progress||0;gpuProgressTime=now;}
+  if(now-gpuProgressTime>4000)throw new Error("GPU fence stalled");
+  if(gpu.completedFrames>before){
+   const n=gpu.actualResolution,ms=gpu.lastFrameMs||1;
+   if(n<gpuProbeTarget){
+    const next=Math.min(gpuProbeTarget,Math.max(n+1,Math.round(n*1.6)));
+    if(ms*(next/n)**2>1800){if(gpuCandidate>0){gpuAutoCeiling=gpuCandidate-1;resetTrial(gpuCandidate-1);}else throw new Error("720p exceeds safe GPU frame budget");}
+    else gpu.probeSize=next;
+   }else{
+    gpuSamples.push(ms);if(gpuSamples.length>10)gpuSamples.shift();
+    const mean=gpuSamples.reduce((a,b)=>a+b,0)/gpuSamples.length;
+    const cadence=gpuLastPresent?now-gpuLastPresent:ms;gpuLastPresent=now;gpuMeasuredFps=gpuMeasuredFps?gpuMeasuredFps*.75+250/Math.max(1,cadence):1000/Math.max(1,cadence);
+    // Aim for the user's frame cap, but accept 12–24 fps on modest hardware.
+    // Evaluate completed frames, not utilization snapshots. Keep the prior video
+    // visible during a trial and never leave a severely stuttering target active.
+    const floor=Math.min(24,Math.max(12,limit*.5));
+    if(gpuSamples.length>=3&&mean>1000/floor){
+     if(gpuCandidate>0){gpuAutoCeiling=gpuCandidate-1;resetTrial(gpuCandidate-1);}
+     else throw new Error("720p below smooth frame-rate budget");
+    }else if(gpuSamples.length>=3){
+     if(!gpuActive){gpuActive=true;gpuEffective=qualityTiers[gpuCandidate];clearGpuHold();renderPolicyKey="";renderMode();}
+     const actual=gpuEffective+":"+n;
+     if(actual!==reportedTier){reportedTier=actual;statusRender("Real-time GPU | "+gpuEffective+" | "+n+" x "+n+" | "+gpu.adapter);}
+     // Ascend only if the measured frame time predicts that the next resolution
+     // can sustain the minimum cadence. Never blindly allocate 16K first.
+     if(gpuSamples.length>=6&&gpuCandidate<Math.min(ceiling,gpuAutoCeiling)){
+      const next=gpuCandidate+1,ratio=qualityPixels[next]/n;
+      if(mean*ratio*ratio<=1000/floor*.90){resetTrial(next);}
+      else gpuAutoCeiling=gpuCandidate;
+     }
+    }
+    gpuNextFrame=now+Math.max(0,1000/limit-ms);
+   }
+  }
+ }catch(e){
+  const reason=e.message||String(e),recoverable=/budget|limits|allocation|slow/i.test(reason);
+  if(gpuCandidate>0&&gpu&&!gpu.lost&&recoverable){gpu.resetJob();gpuAutoCeiling=gpuCandidate-1;resetTrial(gpuCandidate-1);}
+  else{removeGpu();renderPolicyKey="";renderMode();statusRender("Video fallback: "+reason);try{window.chrome?.webview?.postMessage("render-failed:"+reason);}catch{}return;}
+ }
+ requestGpuPump();
+}
+function renderRealtime(now){requestGpuPump();}
+window.takeDevourMatter=()=>{
+ const W=innerWidth,H=innerHeight,disk=displayDisk(W,H),cv=document.createElement("canvas");cv.width=W;cv.height=H;
+ const ctx=cv.getContext("2d",{alpha:false});ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
+ updatePlainStars(W,H,starParams(W,H,disk).n);ctx.filter=starFilter();ctx.drawImage(plainCanvas,0,0);ctx.filter="none";
+ if(s.realisticSpace)SingularitySpace.ambient(ctx,W,H,s,environmentTime,disk,null,0,true);
+ return cv.toDataURL("image/png");
+};
+window.takeDevourDisc=()=>{
+ if(s.holeEnabled===false)return null;
+ if(gpuActive&&gpuCanvas&&gpu?.completedFrames>0){
+  const c=document.createElement('canvas'),n=Math.min(1080,gpuCanvas.width);c.width=c.height=n;
+  const ctx=c.getContext('2d');ctx.filter=detailFilter();ctx.drawImage(gpuCanvas,0,0,n,n);
+  return {kind:'gpu',image:c.toDataURL('image/png'),extent:parseFloat(gpuCanvas.style.width),renderer:s.renderer};
+ }
+ if(s.renderer==='static'||s.batteryRestricted)return {kind:'static',renderer:s.renderer};
+ const v=V[style];return {kind:'video',renderer:s.renderer,phase:(v.currentTime/(v.duration||6))%1,tag:v.dataset.motion||'original'};
+};
+
+const trailCanvas=document.getElementById("gravity-trails"),trailCtx=trailCanvas.getContext("2d");let trailDrawn=false,trailClock=0,trailLast=0;
+function drawGravity(now){
+ const dt=trailLast?Math.max(0,Math.min(.1,(now-trailLast)/1000)):0;trailLast=now;
+ if(!s.renderPaused&&!s.batteryRestricted)trailClock+=dt*((s.renderer==="procedural"||s.renderer==="auto")?clamp(Number(s.lightSpeed??100),0,300)/100:1);
+ const W=innerWidth,H=innerHeight,disk=displayDisk(W,H),strength=s.dynamicGravity?clamp(Number(s.gravityStrength)||0):0;
+ if(!strength||s.batteryRestricted||s.renderPaused){if(trailDrawn){trailCanvas.width=trailCanvas.height=1;trailDrawn=false;}return;}
+ if(trailCanvas.width!==W||trailCanvas.height!==H){trailCanvas.width=W;trailCanvas.height=H;}
+ trailCtx.clearRect(0,0,W,H);trailDrawn=true;
+ const q=starParams(W,H,disk),angle=Math.atan2((s.gravityY-.5)*H,(s.gravityX-.5)*W),count=qualityIndex(s.gpuQuality)>=3?72:36;
+ trailCtx.lineWidth=1;trailCtx.globalCompositeOperation="lighter";
+ for(let i=0;i<count;i++){
+  const t=(trailClock*.18*(.7+random(i+1200))+random(i+2000))%1,a=angle-trailClock*(.32+.18*random(i+1200))+random(i+5000)*Math.PI*2,r=regionSample(q,a).radius*disk*(.56+.38*(1-t)),x=W/2+Math.cos(a)*r,y=H/2+Math.sin(a)*r;
+  if(!regionContains(q,x,y))continue;
+  const color=s.palette==="blue"?"130,185,255":s.palette==="violet"?"200,140,255":s.palette==="red"?"255,130,100":"255,218,155";
+  trailCtx.strokeStyle="rgba("+color+","+(strength*(.10+.40*Math.sin(t*Math.PI))).toFixed(3)+")";trailCtx.beginPath();trailCtx.moveTo(x,y);trailCtx.lineTo(x-Math.sin(a)*4,y+Math.cos(a)*4);trailCtx.stroke();
+ }
+ trailCtx.globalCompositeOperation="source-over";
+}
+for(const k of Object.keys(V)){V[k].addEventListener('loadeddata',()=>{if(!(window.chrome&&chrome.webview))fetch('http://127.0.0.1:18764/media?loaded='+k+'&width='+V[k].videoWidth+'&height='+V[k].videoHeight).catch(()=>{});dirty=true;renderPolicyKey='';renderMode()});V[k].addEventListener('error',()=>{if(!(window.chrome&&chrome.webview))fetch('http://127.0.0.1:18764/media?error='+k+'&code='+(V[k].error?.code||0)).catch(()=>{})});}
+// Offline interpolated 60fps clips; keep the current media visible until
+// the replacement decodes the same normalized loop phase.
+const motionPending={},motionFailed=new Set();
+function motionSpec(speed){const rate=clamp(Number(speed??100),25,200)/100;return rate<.5?{tag:"quarter",factor:4,rate:rate*4}:rate<.9?{tag:"half",factor:2,rate:rate*2}:{tag:"smooth",factor:1,rate};}
+function syncMotion(k,speed){
+ const q=motionSpec(speed),old=V[k],tag=old.dataset.motion||"original";
+ if(tag===q.tag){if(motionPending[k]){motionPending[k].video.remove();delete motionPending[k];}if(old.playbackRate!==q.rate)old.playbackRate=q.rate;return;}
+ const interim=clamp(Number(speed??100),25,200)/100*(tag==="quarter"?4:tag==="half"?2:1);old.playbackRate=Math.min(4,interim);if(motionPending[k]?.tag===q.tag){motionPending[k].rate=q.rate;motionPending[k].fallback=interim;return;}
+ if(motionPending[k]){motionPending[k].video.remove();delete motionPending[k];}
+ if(motionFailed.has(k+":"+q.tag)||!old.canPlayType('video/mp4; codecs="avc1.640033"')){old.playbackRate=Math.min(4,interim);return;}
+ const next=document.createElement("video");next.muted=true;next.loop=true;next.playsInline=true;next.preload="auto";next.className="hole";next.style.cssText=old.style.cssText;next.style.maskImage=old.style.maskImage;next.poster=old.poster;next.dataset.motion=q.tag;
+ const ticket={tag:q.tag,video:next,rate:q.rate,fallback:interim};motionPending[k]=ticket;
+ function commit(){if(motionPending[k]!==ticket||next.readyState<2)return;delete motionPending[k];next.playbackRate=ticket.rate;next.classList.toggle("active",old.classList.contains("active"));old.pause();V[k]=next;old.remove();layoutKey="";vibrationKey="";renderPolicyKey="";updateVisuals();renderMode();try{window.chrome?.webview?.postMessage("motion-ready:"+k+":"+q.tag+":"+next.videoWidth+"x"+next.videoHeight);}catch{}}
+ next.addEventListener("loadeddata",()=>{if(motionPending[k]!==ticket)return;const phase=(old.currentTime/(old.duration||6))%1;const pos=phase*(next.duration||6*q.factor);if(pos>.03){next.addEventListener("seeked",commit,{once:true});next.currentTime=pos;}else commit();},{once:true});
+ next.addEventListener("error",()=>{if(motionPending[k]===ticket){delete motionPending[k];motionFailed.add(k+":"+q.tag);next.remove();old.playbackRate=Math.min(4,ticket.fallback);}},{once:true});
+ document.body.append(next);next.src=k+"-"+q.tag+".mp4";next.load();
+}
+let push=false,feed=null,revision=-1,session=null;
+function applyState(q){if(!q.style)return;if(q.session&&q.session!==session){session=q.session;revision=-1;eventAssets.clear();sfx.stopAll();dirty=true;}if(Number.isFinite(q.revision)){if(q.revision<revision)return;revision=q.revision;}
+ let now=performance.now();if(s.renderPaused&&!q.renderPaused){gpuLast=0;gpuLastPresent=0;gpuProgressTime=now;gpuSamples=[];gpuNextFrame=0;}s=q;if(!s.renderPaused)drawEnvironment(now);syncMotion(s.style==="top"?"top":"edge",s.style==="top"?s.topSpeed:s.edgeSpeed);sfx.configure(q.soundEnabled,q.soundVolume);last=now;chooseStyle(s.style);renderMode();requestGpuPump();
+ const list=Array.isArray(s.events)?s.events:(s.active?[s]:[]),ids=new Set(list.map(e=>e.eventId));
+ for(const id of eventAssets.keys())if(!ids.has(id)){sfx.stopPrefix("icon:"+id+":");eventAssets.delete(id);}
+ for(const e of list){let a=eventAssets.get(e.eventId);if(!a){const im=new Image();a={icon:im,glow:sprite(e.hue),start:e.eventStartMs||Date.now()-1000*(e.t||0)};eventAssets.set(e.eventId,a);if(e.icon){im.onload=()=>dirty=true;im.src=e.icon;}}}
+ const key=[s.holeEnabled,s.size,s.style,s.rotation,s.stars,s.orbitStars,s.realisticSpace,s.spaceDebris,s.debrisDensity,s.debrisSize,s.debrisDrift,s.spaceDust,s.topSpeed,s.edgeSpeed,s.topStarSpeed,s.edgeStarSpeed,s.cx,s.cy,s.radiusRatio,s.ring,s.vibration,s.renderer,s.palette,s.temperature,s.brightness,s.glow,s.contrast,s.saturation,s.hueShift,s.starBrightness,s.discSpan,s.lightSpeed,s.discStyle,s.dynamicGravity,s.renderPaused,s.renderFps,s.batteryRestricted,s.gpuQuality,list.map(e=>[e.eventId,e.ex,e.ey,e.landed].join(':')).join(',')].join('|');if(key!==settingsKey){settingsKey=key;dirty=true;updateVisuals();}
+ if(!connected){connected=true;if(!(window.chrome&&chrome.webview))fetch('http://127.0.0.1:18764/ready').catch(()=>{})}
+
+}
+async function poll(force=false){if(window.chrome&&chrome.webview)return;if((push&&!force)||busy)return;busy=true;const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),250);try{const r=await fetch('http://127.0.0.1:18764/state',{cache:'no-store',signal:ctl.signal});applyState(await r.json())}catch{}finally{clearTimeout(timer);busy=false}}
+function connectPush(){try{feed=new EventSource('http://127.0.0.1:18764/events');feed.onopen=()=>{push=true;fetch('http://127.0.0.1:18764/media?transport=push').catch(()=>{})};feed.onmessage=e=>{try{applyState(JSON.parse(e.data))}catch{}};feed.onerror=()=>{push=false;poll()}}catch{push=false}}
+const starsCanvas=document.getElementById('stars'),starCtx=starsCanvas.getContext('2d');let starKey='',layoutKey='',starScheduled=false;
+// Shared point-lens rasterizer used verbatim by both the worker and CPU fallback.
+const plainCanvas=document.getElementById("plain-stars"),plainCtx=plainCanvas.getContext("2d");let plainKey="";
+// Boundaries traced from the user's blue outlines, normalized to visible disc width.
+ // Top view is nearly circular; edge view follows the two thin wings and curved lens lobes.
+function buildStarRegion(style){
+ const N=720,rad=new Float64Array(N+1),length=new Float64Array(N+1);
+ const polygon=[[-.549,.002],[-.506,.011],[-.426,-.007],[-.337,-.045],[-.249,-.066],[-.207,-.084],[-.145,-.153],[-.065,-.187],[.007,-.209],[.08,-.185],[.141,-.152],[.198,-.098],[.237,-.048],[.295,-.037],[.367,-.023],[.441,-.011],[.468,.006],[.489,.039],[.416,.029],[.338,.024],[.255,.032],[.23,.04],[.22,.098],[.185,.145],[.134,.187],[.072,.215],[-.014,.224],[-.076,.219],[-.126,.199],[-.177,.153],[-.216,.103],[-.245,.067],[-.244,.037],[-.29,.036],[-.358,.035],[-.434,.029],[-.504,.024]];
+ for(let i=0;i<N;i++){
+  if(style==='top'){rad[i]=.535;continue;}
+  const a=i*2*Math.PI/N,dx=Math.cos(a),dy=Math.sin(a);let max=0;
+  for(let j=0;j<polygon.length;j++){const [x,y]=polygon[j],[ex,ey]=polygon[(j+1)%polygon.length],vx=ex-x,vy=ey-y,den=dx*vy-dy*vx;if(Math.abs(den)<1e-9)continue;const t=(x*vy-y*vx)/den,u=(x*dy-y*dx)/den;if(t>=0&&u>=-1e-7&&u<=1+1e-7)max=Math.max(max,t);}
+  rad[i]=max||.16;
+ }
+ rad[N]=rad[0];for(let i=1;i<=N;i++){const a=i*2*Math.PI/N,b=(i-1)*2*Math.PI/N;length[i]=length[i-1]+Math.hypot(rad[i]*Math.cos(a)-rad[i-1]*Math.cos(b),rad[i]*Math.sin(a)-rad[i-1]*Math.sin(b));}
+ return {N,rad,length,total:length[N]};
+}
+const starRegions={top:buildStarRegion('top'),edge:buildStarRegion('edge')};
+const stretchedRegions=new Map();
+function stretchedRegion(span){
+ if(span===1)return starRegions.edge;if(stretchedRegions.has(span))return stretchedRegions.get(span);
+ const base=starRegions.edge,N=base.N,rad=new Float32Array(N+1),length=new Float32Array(N+1);
+ for(let i=0;i<=N;i++){const a=i*2*Math.PI/N,dx=Math.cos(a)/span,dy=Math.sin(a),u=((Math.atan2(dy,dx)+2*Math.PI)%(2*Math.PI))*N/(2*Math.PI),j=Math.min(N-1,Math.floor(u)),f=u-j;rad[i]=(base.rad[j]+(base.rad[j+1]-base.rad[j])*f)/Math.hypot(dx,dy);
+ if(i>0){const b=(i-1)*2*Math.PI/N;length[i]=length[i-1]+Math.hypot(rad[i]*Math.cos(a)-rad[i-1]*Math.cos(b),rad[i]*Math.sin(a)-rad[i-1]*Math.sin(b));}}
+ const result={N,rad,length,total:length[N]};stretchedRegions.set(span,result);return result;
+}
+function regionSample(q,angle){
+ const {N,rad,length}=q.region,u=((angle-q.angle)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)*N/(2*Math.PI),i=Math.min(N-1,Math.floor(u)),f=u-i;
+ return {radius:rad[i]+(rad[i+1]-rad[i])*f,distance:length[i]+(length[i+1]-length[i])*f};
+}
+function regionContains(q,px,py){
+ const dx=px-q.W/2,dy=py-q.H/2,r=Math.hypot(dx,dy)/q.disk;
+ // Cheap rejection keeps all distant screen stars on the original static path.
+ if(r>.551*Math.max(1,q.span??1))return false;if(r<.145*Math.min(1,q.span??1))return true;
+ return r<=regionSample(q,Math.atan2(dy,dx)).radius;
+}
+function projectStar(positions,i,q){
+ const j=i*4,x=q.W/2,y=q.H/2,disk=q.disk,top=q.style==='top',E=disk*(top?.127:.111),dx=positions[j]-x,dy=positions[j+1]-y,b=Math.max(.001,Math.hypot(dx,dy)),theta=Math.atan2(dy,dx);
+ const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
+ const strength=1-smooth((b-disk*.63)/(disk*.72)),rad=b+(.5*(b+Math.sqrt(b*b+4*E*E))-b)*strength;
+ const mag=rad/b,band=1-smooth(Math.abs(rad/disk-(top?.50:.20))/(top?.28:.30)),stretch=Math.min(10,Math.max(0,(mag-1)*12*strength+band*2.5)),alpha=Math.min(220,positions[j+2]*(1+.18*Math.min(1,stretch/4)));
+ return {i,theta,rad,stretch,alpha,big:positions[j+3]};
+}
+function moveMarkedStar(v,q,seconds){
+ const base=regionSample(q,v.theta),ratio=v.rad/(q.disk*base.radius),reg=q.region;
+ // Independent slow physical speeds; no synchronized orbit and no motion outside the outline.
+ const seed=((Math.sin((v.i+17)*78.233)*43758.5453)%1+1)%1,speed=(.7+2.2*seed)*q.disk/760;
+ let distance=base.distance-seconds*speed/(q.disk*Math.max(.12,ratio));distance=(distance%reg.total+reg.total)%reg.total;
+ let lo=0,hi=reg.N;while(hi-lo>1){const m=(lo+hi)>>1;if(reg.length[m]<=distance)lo=m;else hi=m;}
+ const f=(distance-reg.length[lo])/Math.max(1e-9,reg.length[lo+1]-reg.length[lo]),a=(lo+f)*2*Math.PI/reg.N+q.angle,r=(reg.rad[lo]+(reg.rad[lo+1]-reg.rad[lo])*f)*ratio*q.disk;
+ return {...v,theta:a,rad:r};
+}
+function rasterLensedStars(pixels,positions,q){
+ const {W,H,disk,n,motion,animated,bounds}=q,x=W/2,y=H/2,ox=bounds?.x??0,oy=bounds?.y??0,bw=bounds?.w??W,bh=bounds?.h??H;
+ pixels.fill(0);
+ function put(px,py,a){
+  if(px<ox||py<oy||px>=ox+bw||py>=oy+bh)return;
+  // Exact same pixel predicate for both layers: the outside field is byte-identical.
+  const j=(py-oy)*bw+px-ox;
+  if(motion){let inside;if(q.pixelMask){let hit=q.pixelMask[j];if(!hit){hit=regionContains(q,px+.5,py+.5)?1:2;q.pixelMask[j]=hit;}inside=hit===1;}else inside=regionContains(q,px+.5,py+.5);if(inside!==!!animated)return;}
+  a=Math.round(a);if(a<=0)return;if(a>(pixels[j]>>>24))pixels[j]=((a<<24)|0xF6E9E1)>>>0;
+ }
+ function draw(v){
+  const {rad,theta,stretch,alpha,big}=v,px=x+Math.cos(theta)*rad,py=y+Math.sin(theta)*rad;
+  if(stretch<.45){let ix=Math.floor(px),iy=Math.floor(py);put(ix,iy,alpha);if(big){put(ix+1,iy,alpha*.65);put(ix,iy+1,alpha*.65);put(ix+1,iy+1,alpha*.3);}return;}
+  const len=1+stretch*(big?1.35:1),steps=Math.ceil(len*1.7);
+  for(let k=0;k<=steps;k++){const f=k/steps-.5,a=theta+f*len/Math.max(rad,1),sx=x+Math.cos(a)*rad,sy=y+Math.sin(a)*rad;
+   const fade=.22+.78*Math.pow(Math.cos(f*Math.PI),.7),ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy;
+   put(ix,iy,alpha*fade*(1-fx)*(1-fy));put(ix+1,iy,alpha*fade*fx*(1-fy));put(ix,iy+1,alpha*fade*(1-fx)*fy);put(ix+1,iy+1,alpha*fade*fx*fy);
+  }
+ }
+ if(animated){for(const v of q.candidates)draw(moveMarkedStar(v,q,q.seconds));}
+ else for(let i=0;i<n;i++)draw(projectStar(positions,i,q));
+}
+function makeStarPositions(W,H){const positions=new Float32Array(10000*4);for(let i=0;i<10000;i++){const j=i*4;positions[j]=random(j+1)*W;positions[j+1]=random(j+2)*H;positions[j+2]=Math.round((.14+random(j+3)*.61)*255);positions[j+3]=random(j+4)>.975?1:0;}return positions;}
+let starBuffer=null,starPixels=null,starPositions=null,starW=0,starH=0;
+function prepareStars(W,H){if(W===starW&&H===starH)return;starW=W;starH=H;starsCanvas.width=W;starsCanvas.height=H;starBuffer=starCtx.createImageData(W,H);starPixels=new Uint32Array(starBuffer.data.buffer);starPositions=makeStarPositions(W,H);}
+function starParams(W,H,disk){return {W,H,disk,angle:edgeAngle(),style,span:discSpan(),region:style==="edge"?stretchedRegion(discSpan()):starRegions.top,motion:s.holeEnabled!==false&&s.orbitStars===true&&!s.batteryRestricted&&s.renderer!=="static",n:Math.floor(clamp(Number(s.stars??260),0,10000))};}
+function updatePlainStars(W,H,n){const key=[W,H,n].join(':');if(key===plainKey)return;plainKey=key;plainCanvas.width=W;plainCanvas.height=H;const im=plainCtx.createImageData(W,H),px=new Uint32Array(im.data.buffer),pos=makeStarPositions(W,H);
+ function put(x,y,a){if(x>=0&&y>=0&&x<W&&y<H){const j=y*W+x;if(a>(px[j]>>>24))px[j]=((Math.round(a)<<24)|0xF6E9E1)>>>0;}}
+ for(let i=0;i<n;i++){const j=i*4,x=Math.floor(pos[j]),y=Math.floor(pos[j+1]),a=pos[j+2];put(x,y,a);if(pos[j+3]){put(x+1,y,a*.65);put(x,y+1,a*.65);put(x+1,y+1,a*.3);}}plainCtx.putImageData(im,0,0);
+}
+function drawStarsCPU(W,H,x,y,disk){const q=starParams(W,H,disk),key=[W,H,q.n,disk,style,s.rotation,q.span,q.motion].join(':');if(key===starKey)return;starKey=key;prepareStars(W,H);rasterLensedStars(starPixels,starPositions,q);starCtx.putImageData(starBuffer,0,0);}
+let starWorker=null,starInFlight=false,starPending=null,starRequestId=0,starWorkerKey='';
+try{
+ const src=[regionSample,regionContains,projectStar,moveMarkedStar,rasterLensedStars].map(f=>f.toString()).join(';')+';('+function(){
+  let buf,pixels,positions,W0=0,H0=0,canvas,ctx;
+  const random=i=>{let x=Math.sin((i%400000)*127.1+311.7)*43758.5453;return x-Math.floor(x);};
+  self.onmessage=({data:q})=>{const {W,H,id}=q;
+   if(W!==W0||H!==H0){W0=W;H0=H;canvas=new OffscreenCanvas(W,H);ctx=canvas.getContext('2d');buf=ctx.createImageData(W,H);pixels=new Uint32Array(buf.data.buffer);positions=new Float32Array(10000*4);for(let i=0;i<10000;i++){const j=i*4;positions[j]=random(j+1)*W;positions[j+1]=random(j+2)*H;positions[j+2]=Math.round((.14+random(j+3)*.61)*255);positions[j+3]=random(j+4)>.975?1:0;}}
+   rasterLensedStars(pixels,positions,q);ctx.putImageData(buf,0,0);const bitmap=canvas.transferToImageBitmap();self.postMessage({id,W,H,bitmap},[bitmap]);
+  };
+ }.toString()+')()';
+ if(typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'){starWorker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));starWorker.onmessage=({data:q})=>{starInFlight=false;
+  if(q.id===starRequestId){if(starsCanvas.width!==q.W||starsCanvas.height!==q.H){starsCanvas.width=q.W;starsCanvas.height=q.H;}starCtx.clearRect(0,0,q.W,q.H);starCtx.drawImage(q.bitmap,0,0);}q.bitmap.close();
+  if(starPending){const p=starPending;starPending=null;starInFlight=true;starWorker.postMessage(p);}};
+  starWorker.onerror=()=>{starWorker.terminate();starWorker=null;starInFlight=false;starPending=null;starKey='';drawStarsCPU(innerWidth,innerHeight,innerWidth/2,innerHeight/2,displayDisk(innerWidth,innerHeight));};}
+}catch(e){starWorker=null;}
+const orbitCanvas=document.getElementById('orbit-stars'),orbitCtx=orbitCanvas.getContext('2d');
+let orbitKey='',orbitList=[],orbitPhase=0,orbitLast=0,orbitDrawn=0,orbitImage=null,orbitPixels=null,orbitBounds=null,orbitMask=null;
+function drawOrbitStars(now){
+ const W=innerWidth,H=innerHeight,disk=displayDisk(W,H),q=starParams(W,H,disk),enabled=q.motion&&q.n>0;
+ const dt=orbitLast?Math.max(0,Math.min(.1,(now-orbitLast)/1000)):0;orbitLast=now;
+ if(!enabled){if(orbitCanvas.style.display!=='none')orbitCanvas.style.display='none';if(orbitImage){orbitCanvas.width=orbitCanvas.height=1;orbitImage=orbitPixels=orbitBounds=orbitMask=null;orbitList=[];}orbitKey='';orbitPhase=0;return;}
+ orbitPhase+=dt*clamp(Number((style==="top"?s.topStarSpeed:s.edgeStarSpeed)??100),0,300)/100*(1+(s.dynamicGravity?clamp(Number(s.gravityStrength)||0)*.55:0));
+ const key=[W,H,disk,q.n,style,q.angle,q.span].join(':');
+ if(key!==orbitKey){
+  orbitKey=key;orbitPhase=0;orbitDrawn=0;orbitCanvas.width=W;orbitCanvas.height=H;orbitList=[];
+  const pts=makeStarPositions(W,H);for(let i=0;i<q.n;i++){const v=projectStar(pts,i,q),limit=regionSample(q,v.theta).radius*disk;
+   // Include all stars inside, plus boundary-crossing streaks; never an index-based subset.
+   if(v.rad<=limit+9)orbitList.push(v);
+  }
+  const margin=Math.ceil(disk*.552*Math.max(1,q.span??1)+4),x=Math.max(0,Math.floor(W/2-margin)),y=Math.max(0,Math.floor(H/2-margin)),w=Math.min(W-x,Math.ceil(W/2+margin)-x),h=Math.min(H-y,Math.ceil(H/2+margin)-y);
+  orbitBounds={x,y,w,h};orbitImage=orbitCtx.createImageData(w,h);orbitPixels=new Uint32Array(orbitImage.data.buffer);orbitMask=new Uint8Array(w*h);
+ }
+ if(now-orbitDrawn<33)return;orbitDrawn=now;
+ orbitCanvas.style.display='block';
+ rasterLensedStars(orbitPixels,null,{...q,animated:true,candidates:orbitList,seconds:orbitPhase,bounds:orbitBounds,pixelMask:orbitMask});
+ orbitCtx.putImageData(orbitImage,orbitBounds.x,orbitBounds.y);
+}
+function drawStars(W,H,x,y,disk){if(s.holeEnabled===false)updatePlainStars(W,H,starParams(W,H,disk).n);else if(plainKey){plainCanvas.width=plainCanvas.height=1;plainKey="";}plainCanvas.style.display=s.holeEnabled===false?"block":"";starsCanvas.style.display=s.holeEnabled===false?"none":"";if(s.holeEnabled===false)return;if(!starWorker)return drawStarsCPU(W,H,x,y,disk);const p=starParams(W,H,disk),key=[W,H,p.n,disk,style,s.rotation,p.span,p.motion].join(':');if(key===starWorkerKey)return;starWorkerKey=key;const q={...p,id:++starRequestId};if(starInFlight){starPending=q;return;}starInFlight=true;starWorker.postMessage(q);}
+// Static wallpaper generated from the same star rasterizer, media frame and alpha mask.
+ // Never include the desktop, icons, capture ring, or animation/effect canvases.
+ window.createStaticFallback=function(expected){
+  if(!style||s.active||document.documentElement.classList.contains('devour-clean-capture'))return null;
+  const W=innerWidth,H=innerHeight,k=style,disk=displayDisk(W,H),m=fallbackMasks[k],source=(s.renderer!=="static"&&!s.batteryRestricted&&V[k].readyState>=2)?V[k]:P[k];
+  if(W<1||H<1||!m.complete||!m.naturalWidth||!(source.videoWidth||source.naturalWidth))return null;
+  if(expected.holeEnabled!==undefined&&(s.holeEnabled!==false)!==expected.holeEnabled)return null;
+  if(expected.realisticSpace!==undefined&&["realisticSpace","spaceDebris","debrisDensity","debrisSize","debrisDrift","spaceDust"].some(k=>s[k]!==expected[k]))return null;
+  if(k!==expected.style||Math.abs(s.size-expected.size)>.00001||Number(s.stars)!==expected.stars||(k==='edge'?(Number(s.rotation)||0):0)!==expected.rotation)return null;
+    if(expected.palette!==undefined&&(s.palette!==expected.palette||s.temperature!==expected.temperature||s.brightness!==expected.brightness||s.glow!==expected.glow||(expected.contrast!==undefined&&s.contrast!==expected.contrast)||(expected.saturation!==undefined&&s.saturation!==expected.saturation)||(expected.hueShift!==undefined&&s.hueShift!==expected.hueShift)||(expected.starBrightness!==undefined&&s.starBrightness!==expected.starBrightness)||(expected.discSpan!==undefined&&s.discSpan!==expected.discSpan)||s.renderer!==expected.renderer||s.gpuQuality!==expected.quality||(expected.discStyle!==undefined&&s.discStyle!==expected.discStyle)||!!s.batteryRestricted!==!!expected.battery))return null;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d',{alpha:false});ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  const sc=document.createElement('canvas');sc.width=W;sc.height=H;const sx=sc.getContext('2d'),im=sx.createImageData(W,H);
+  if(s.holeEnabled===false){updatePlainStars(W,H,starParams(W,H,disk).n);ctx.filter=starFilter();ctx.drawImage(plainCanvas,0,0);}else{rasterLensedStars(new Uint32Array(im.data.buffer),makeStarPositions(W,H),{...starParams(W,H,disk),motion:false});sx.putImageData(im,0,0);ctx.filter=starFilter();ctx.drawImage(sc,0,0);}ctx.filter="none";SingularitySpace.ambient(ctx,W,H,s,0,disk);
+  const layer=document.createElement('canvas');layer.width=layer.height=1440;const l=layer.getContext('2d');l.filter=visualFilter();l.drawImage(source,0,0,1440,1440);l.filter="none";l.globalCompositeOperation='destination-in';l.drawImage(m,0,0,1440,1440);
+    const realtime=gpuActive&&gpuCanvas&&gpu&&!gpu.lost&&gpu.completedFrames>0,extent=realtime?Math.ceil(disk*50/44):disk/(k==='top'?.77:.82);ctx.save();ctx.translate(W/2,H/2);ctx.rotate(edgeAngle());ctx.scale(discSpan(k),1);ctx.imageSmoothingQuality='high';if(realtime)ctx.filter=detailFilter();const anchor=realtime?[.5,.5]:mediaAnchor[k];if(s.holeEnabled!==false)ctx.drawImage(realtime?gpuCanvas:layer,-extent*anchor[0],-extent*anchor[1],extent,extent);ctx.restore();
+  if(W===expected.width&&H===expected.height)return cv.toDataURL('image/png');
+  const out=document.createElement('canvas');out.width=expected.width;out.height=expected.height;out.getContext('2d',{alpha:false}).drawImage(cv,0,0,out.width,out.height);return out.toDataURL('image/png');
+ };
+ const environmentCanvas=document.getElementById('space-env'),environmentCtx=environmentCanvas.getContext('2d'),rockCanvas=document.getElementById('space-rocks'),rockCtx=rockCanvas.getContext('2d');
+ let environmentKey='',environmentBackgroundKey='',environmentTime=0,environmentTick=-1,environmentField=SingularitySpace.createField(),rocksTransferred=false;
+ function drawEnvironment(now,force=false){
+  const W=innerWidth,H=innerHeight,enabled=s.realisticSpace||s.spaceDebris;
+  if(!enabled){if(environmentKey!=='off'){environmentCanvas.style.display='none';environmentCanvas.width=1;environmentCanvas.height=1;rockCanvas.style.display='none';rockCanvas.width=rockCanvas.height=1;environmentKey='off';environmentBackgroundKey='';}if(!rocksTransferred&&!environmentField.W)environmentField.advance(W,H,s,displayDisk(W,H),0);environmentTick=-1;return;}
+  const q=SingularitySpace.stats(s),frozen=q.static||Number(s.debrisDrift??35)===0,key=[W,H,s.stars,s.realisticSpace,s.spaceDebris,s.debrisDensity,s.debrisSize,s.debrisDrift,s.spaceDust,q.static,style,s.size,s.radiusRatio].join(':');
+  if(!force&&key===environmentKey&&(frozen||!q.rocks||environmentTick>=0&&now-environmentTick<50))return;
+  const dt=!frozen&&!rocksTransferred&&environmentTick>=0?Math.min(.1,Math.max(0,(now-environmentTick)/1000)):0;environmentTime+=dt;
+  environmentTick=now;environmentKey=key;
+  const disk=displayDisk(W,H);
+  if(s.realisticSpace&&q.density>0){
+   const backgroundKey=[W,H,s.stars,s.spaceDust,disk].join(':');
+   if(environmentBackgroundKey!==backgroundKey||environmentCanvas.width!==W||environmentCanvas.height!==H){
+    if(environmentCanvas.width!==W||environmentCanvas.height!==H){environmentCanvas.width=W;environmentCanvas.height=H;}
+    environmentCtx.clearRect(0,0,W,H);SingularitySpace.ambient(environmentCtx,W,H,s,environmentTime,disk,null,0,true);environmentBackgroundKey=backgroundKey;
+   }
+   environmentCanvas.style.display='block';
+  }else{environmentCanvas.style.display='none';if(environmentCanvas.width!==1||environmentCanvas.height!==1){environmentCanvas.width=1;environmentCanvas.height=1;}environmentBackgroundKey='';}
+  if(!rocksTransferred)environmentField.advance(W,H,s,disk,dt);
+  if(q.rocks){
+   if(rockCanvas.width!==W||rockCanvas.height!==H){rockCanvas.width=W;rockCanvas.height=H;}
+   rockCanvas.style.display='block';rockCtx.clearRect(0,0,W,H);environmentField.draw(rockCtx,W,H,s,disk);
+  }else{rockCanvas.style.display='none';if(rockCanvas.width!==1||rockCanvas.height!==1){rockCanvas.width=1;rockCanvas.height=1;}}
+
+ }
+ window.takeDevourRocks=()=>{
+  if(!s.spaceDebris||!SingularitySpace.stats(s).rocks)return null;
+  for(const o of environmentField.items)delete o.pinned;drawEnvironment(performance.now(),true);rocksTransferred=true;
+  return {field:environmentField.snapshot(),settings:{stars:s.stars,spaceDebris:true,debrisDensity:s.debrisDensity,debrisSize:s.debrisSize,debrisDrift:s.debrisDrift,radiusRatio:s.radiusRatio,batteryRestricted:!!s.batteryRestricted,renderer:s.renderer}};
+ };
+ window.unpinDevourRocks=()=>{for(const o of environmentField.items)delete o.pinned;environmentTick=-1;drawEnvironment(performance.now(),true);return true;};
+ window.returnDevourRocks=q=>{
+  try{if(q&&rocksTransferred)environmentField.restore(q,innerWidth,innerHeight);}
+  finally{rocksTransferred=false;environmentTick=-1;drawEnvironment(performance.now(),true);}
+  return true;
+ };
+ const ringCircle=document.getElementById('effect-ring-circle');let ringKey='';
+function updateRingVisual(){let W=innerWidth,H=innerHeight,r=(s.radiusRatio??(s.radius||78)/1080)*H,key=[W,H,s.cx,s.cy,r,s.ring].join(':');if(key===ringKey)return;ringKey=key;ringCircle.style.display=s.ring?'':'none';ringCircle.setAttribute('cx',(s.cx??.5)*W);ringCircle.setAttribute('cy',(s.cy??.5)*H);ringCircle.setAttribute('r',r);}
+const mediaAnchor={edge:[.5145,.5015],top:[.50025,.49733]};
+function updateVisuals(){updateRingVisual();let W=innerWidth,H=innerHeight,disk=displayDisk(W,H),key=[W,H,disk,style,s.rotation,s.discSpan,s.stars,s.orbitStars,s.batteryRestricted,s.renderer,s.holeEnabled].join(':');if(key===layoutKey)return;layoutKey=key;for(const k of Object.keys(V)){const scale=disk/(k==='top'?.77:.82)/1440;const a=mediaAnchor[k],ax=(a[0]*100)+'%',ay=(a[1]*100)+'%';V[k].style.transformOrigin=P[k].style.transformOrigin=ax+' '+ay;V[k].style.transform=P[k].style.transform='translate(-'+ax+',-'+ay+') scale('+scale+') rotate('+(k==='edge'?(s.rotation||0):0)+'deg) scaleX('+discSpan(k)+')';}if(!starScheduled){starScheduled=true;requestAnimationFrame(()=>{starScheduled=false;const w=innerWidth,h=innerHeight,d=displayDisk(w,h);drawStars(w,h,w/2,h/2,d)})}}
+function bezier(a,b,c,d,t){let k=1-t;return k*k*k*a+3*k*k*t*b+3*k*t*t*c+t*t*t*d}
+function topPath(x,y,sx,sy,u,ring,j,reverse){let a=Math.atan2(sy-y,sx-x),r=Math.hypot(sx-x,sy-y),t=clamp(u),v=smooth(t),seed=random(j+11),angle=a+Math.PI*(.62+seed*.35)*Math.pow(v,1.7);if(reverse)angle=a-Math.PI*(.58+seed*.32)*Math.pow(1-v,3);let rr=reverse?mix(ring,r,v):mix(r,ring,v),off=(random(j+23)-.5)*Math.sin(Math.PI*t)*(8+22*seed);return [x+Math.cos(angle)*(rr+off),y+Math.sin(angle)*(rr+off),angle]}
+function edgePath(x,y,sx,sy,u,ring,j,reverse,disk){
+ const t=clamp(u),v=smooth(t),seed=random(j+11),sign=sx>=x?1:-1,vertical=sy>=y?1:-1,rr=Math.hypot(sx-x,sy-y);
+ const wing=Math.min(disk*.48,Math.max(ring*1.5,rr*.63)),coreX=x+sign*ring*.65,coreY=y+vertical*ring*.13;
+ const w=(random(j+23)-.5)*Math.sin(Math.PI*t)*(8+18*seed);
+ if(!reverse){const p=[bezier(sx,mix(sx,x+sign*wing,.60),x+sign*wing,coreX,v),bezier(sy,mix(sy,y,.48),y+vertical*ring*.16,coreY,v)];return [p[0],p[1]+w,Math.atan2(p[1]-y,p[0]-x)]}
+ const q=[bezier(coreX,x+sign*wing,x+sign*Math.max(wing,rr*.58),sx,v),bezier(coreY,y+vertical*ring*.11,mix(y,sy,.55),sy,v)];return [q[0],q[1]+w,Math.atan2(q[1]-y,q[0]-x)];
+}
+function edgeAngle(){return style==='edge'?((Number(s.rotation)||0)%360)*Math.PI/180:0}
+function rotatePoint(px,py,x,y,a){const dx=px-x,dy=py-y,co=Math.cos(a),si=Math.sin(a);return [x+dx*co-dy*si,y+dx*si+dy*co]}
+function path(x,y,sx,sy,u,ring,j,reverse,disk){if(style==='top')return topPath(x,y,sx,sy,u,ring,j,reverse);const a=edgeAngle(),q=rotatePoint(sx,sy,x,y,-a),p=edgePath(x,y,q[0],q[1],u,ring,j,reverse,disk),r=rotatePoint(p[0],p[1],x,y,a);return [r[0],r[1],p[2]+a]}
+function pulse(px,py,sz,a){if(a<=0)return;const r=Math.max(.65,sz*.085);g.save();g.globalAlpha=clamp(a);g.fillStyle=color(activeParticleColor,.14);g.beginPath();g.arc(px,py,r*2.4,0,tau);g.fill();g.fillStyle=color(activeParticleColor,.8);g.beginPath();g.arc(px,py,r*.75,0,tau);g.fill();g.restore();}
+function tile(px,py,sz,j,rot,alpha){if(!icon.complete||!icon.naturalWidth||alpha<=0)return;const n=8,col=j%n,row=Math.floor(j/n)%n,w=icon.naturalWidth/n,h=icon.naturalHeight/n;g.save();g.translate(px,py);g.rotate(rot);g.globalAlpha=clamp(alpha);g.drawImage(icon,col*w,row*h,w,h,-sz/2,-sz/2,sz,sz);g.restore()}
+function whole(px,py,sz,a){if(icon.complete&&icon.naturalWidth){g.globalAlpha=clamp(a);g.drawImage(icon,px-sz/2,py-sz/2,sz,sz);g.globalAlpha=1}}
+function trail(points,col,alpha,width){if(points.length<2||alpha<=0)return;
+ g.save();g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(...points[0]);for(let i=1;i<points.length-1;i++){const p=points[i],q=points[i+1];g.quadraticCurveTo(p[0],p[1],(p[0]+q[0])*.5,(p[1]+q[1])*.5);}g.lineTo(...points[points.length-1]);
+ g.strokeStyle=color(col,alpha*.075);g.lineWidth=width*3.0;g.stroke();g.strokeStyle=color(col,alpha*.24);g.lineWidth=width*1.6;g.stroke();g.strokeStyle=color(col,alpha*.92);g.lineWidth=Math.max(.75,width*.60);g.stroke();g.restore();
+}
+function stream(x,y,sx,sy,ring,u,reverse,col,sz,disk){
+ g.globalCompositeOperation='lighter';g.lineCap='round';
+ const N=Math.max(12,Math.round((style==='edge'?112:96)*quality));
+ for(let j=0;j<N;j++){
+  const delay=random(j+73)*.26,f=clamp((u-delay)/(1-delay)),a=Math.sin(Math.PI*f)*.85;
+  if(f<=0||f>=1)continue;
+  const p=path(x,y,sx,sy,f,ring,j,reverse,disk),p0=path(x,y,sx,sy,Math.max(0,f-.04-random(j+3)*.08),ring,j,reverse,disk);
+  g.strokeStyle=color(col,a*(.25+random(j+21)*.5));g.lineWidth=.7+random(j+55)*1.8;g.beginPath();g.moveTo(p0[0],p0[1]);g.lineTo(p[0],p[1]);g.stroke();pulse(p[0],p[1],(7+random(j+77)*19)*(.6+.5*Math.sin(Math.PI*f)),a*.66);
+ }
+ for(let j=0;j<Math.max(2,Math.ceil(9*quality));j++){let f=clamp(u-random(j+90)*.15),points=[];for(let k=0;k<=12;k++){let p=path(x,y,sx,sy,clamp(f-.23+k*.23/12),ring,j*9,reverse,disk);points.push(p.slice(0,2))}trail(points,col,Math.sin(Math.PI*f)*.7,1.3+random(j+7)*2)}
+ g.globalCompositeOperation='source-over';
+ for(let j=0;j<64;j+=Math.max(1,Math.floor(1/quality))){let delay=random(j+7)*.15,f=clamp((u-delay)/(1-delay)),p=path(x,y,sx,sy,f,ring,j,reverse,disk),r=random(j+44),scale=reverse?mix(.12,1,f):mix(1,.12,f),ox=(j%8-3.5)*sz/8,oy=(Math.floor(j/8)-3.5)*sz/8,amount=reverse?1-f:f,op=reverse?smooth(f):1-smooth(f);if(reverse&&u>.87)op*=1-smooth((u-.87)/.13);tile(p[0]+ox*scale,p[1]+oy*scale,sz/8*scale,j,(r-.5)*3*amount,op)}
+}
+function powerRing(x,y,ring,t,col,edge){
+ const u=clamp(t),env=smooth(clamp(u/.18))*smooth(clamp((1-u)/.23));if(env<=0)return;
+ const angle=edge?edgeAngle():0,r=ring*(edge?1.025:1.12),ry=r*(edge?.91:1);
+ const spin=tau*(1.35*u+2.5*u*u),w=clamp(r*.023,1.6,3.8);
+ const hot=edge?[255,255,255]:col,halo=col;
+ g.save();g.translate(x,y);g.rotate(angle);g.globalCompositeOperation='lighter';g.lineCap='round';g.lineJoin='round';
+ function arc(rr,ratio,a,b,width,opacity,tint){g.beginPath();g.ellipse(0,0,rr,rr*ratio,0,a,b);g.lineWidth=width;g.strokeStyle=color(tint,opacity*env);g.stroke();}
+ const aspect=ry/r;
+ // A confined, energized annulus with a soft underlying halo, not expanding sound waves.
+ arc(r,aspect,0,tau,w*5,.075,halo);arc(r,aspect,0,tau,w*1.8,.25,hot);arc(r,aspect,0,tau,w*.72,.46,hot);
+ for(let j=0;j<4;j++){
+  const a=spin+j*tau/4,rr=r*(.975+j*.022),length=.80+j*.13;
+  for(let k=0;k<8;k++){const f=k/8,b=a-length*(1-f),op=smooth(f)*(.48+.14*Math.cos(b));const depth=edge?(Math.sin(b)>0?1:.55):.88;arc(rr,aspect,b,b+length/8+.02,w*2.5,op*.13*depth,halo);arc(rr,aspect,b,b+length/8+.02,w*.75,op*1.35*depth,hot);}
+ }
+ // Fast-moving short hot knots remain on the same ring, reinforcing rotation and depth.
+ for(let j=0;j<Math.max(5,Math.round(14*quality));j++){let a=spin*(1.04+j*.006)+random(j+26)*tau,rr=r*(.95+random(j+13)*.095),depth=edge?(Math.sin(a)>0?1:.45):.8;arc(rr,aspect,a-.055-random(j+4)*.10,a,w*.66,.65*depth,hot);}
+ g.restore();
+}
+function topOrbit(x,y,ring,t,col,disk){powerRing(x,y,ring,t,col,false);}
+function edgeOrbit(x,y,ring,t,col,disk,W,H,sourceX){powerRing(x,y,ring,t,col,true);}
+const TURN=-1; // measured counterclockwise in the Top View source footage.
+// Destination-aligned counterclockwise orbit. The exit has zero radial
+// velocity at release and matches the incoming angular velocity exactly.
+// Coordinates are computed in the local lensed-disc plane, then rotated.
+const SLING_RELEASE=3.56,SLING_END=7.35,SLING_TAIL=7.80;
+const wrapTurn=v=>((v%tau)+tau)%tau;
+// Smooth ray-to-screen boundary. A high-order superellipse avoids a
+// sharp change where two screen edges meet. The final target is exact.
+function slingBoundary(p,a){
+ const co=Math.cos(p.angle),si=Math.sin(p.angle),dx=Math.cos(a)*p.span,dy=Math.sin(a)*p.aspect;
+ const bx=Math.max(1,p.x-3)/Math.max(1e-9,Math.abs(dx*co-dy*si));
+ const by=Math.max(1,p.y-3)/Math.max(1e-9,Math.abs(dx*si+dy*co));
+ const lo=Math.min(bx,by),hi=Math.max(bx,by);
+ return lo/Math.pow(1+Math.pow(lo/hi,64),1/64);
+}
+function slingPlan(x,y,sx,sy,ex,ey,disk,edge){
+ const angle=edge?edgeAngle():0,aspect=edge?.94:1,span=edge?discSpan():1;
+ const q=rotatePoint(sx,sy,x,y,-angle),z=rotatePoint(ex,ey,x,y,-angle);
+ const ax=(q[0]-x)/span,ay=(q[1]-y)/aspect,bx=(z[0]-x)/span,by=(z[1]-y)/aspect;
+ const r0=Math.hypot(ax,ay),destR=Math.hypot(bx,by),a0=Math.atan2(ay,ax),destA=Math.atan2(by,bx);
+ // Fit a complete orbit in the viewport, even for stretched/rotated Edge
+ // artwork. The final quarter-turn can expand toward an off-axis corner.
+ const co=Math.cos(angle),si=Math.sin(angle);
+ const limitX=Math.max(1,x-12)/Math.hypot(span*co,aspect*si),limitY=Math.max(1,y-12)/Math.hypot(span*si,aspect*co),cap=Math.min(limitX,limitY);
+ const rim=Math.min(disk*(edge?.147:.156),cap*.62);
+ const outer=Math.min(cap,Math.max(rim+disk*.09,destR));
+ const sweep=tau*1.25,launchBase=destA-TURN*sweep,travel=wrapTurn(TURN*(launchBase-a0))+tau;
+ const launch=a0+TURN*travel,duration=SLING_END-SLING_RELEASE,omega=TURN*sweep/duration;
+ return {x,y,angle,aspect,span,r0,destR,a0,destA,rim,outer,sweep,launch,omega,travel};
+
+}
+const smoother=u=>{u=clamp(u);return u*u*u*(10+u*(-15+6*u));};
+function slingPoint(p,t,disk,j,eject){
+ let a,r;const release=SLING_RELEASE,end=SLING_END,approach=1.82;
+ if(!eject){ // Keep the original absorption-only duration.
+  const u=clamp(t/3.35),f=smooth(u);r=mix(p.r0,0,f);a=p.a0+TURN*tau*1.12*f;
+ }else if(t<=release){
+  const u=clamp(t/release),u2=u*u,u3=u2*u;
+  // Quintic Hermite: zero initial acceleration; matches release velocity
+  // AND acceleration. The radial component is already at a constant rim.
+  a=p.a0+TURN*p.travel*smoother(u)+p.omega*release*u3*(-4+7*u-3*u2);
+  r=mix(p.r0,p.rim,smoother(clamp(t/approach)));
+ }else{
+  const u=clamp((t-release)/(end-release)),u2=u*u,u3=u2*u;
+  const q=u+u3*(4-7*u+3*u2);
+  a=p.launch+TURN*p.sweep*q;
+  const base=p.rim+(p.outer-p.rim)*smoother(q),correction=smoother((q-.80)/.20);
+  if(p.destR>p.outer){
+   const finalLimit=slingBoundary(p,p.destA),fraction=(p.destR-p.outer)/Math.max(.0001,finalLimit-p.outer);
+   // Grow in the available radial room while turning toward the corner.
+   // Unlike a radial clamp, this stays smooth as the ray approaches an edge.
+   r=base+(slingBoundary(p,a)-base)*fraction*correction;
+  }else r=base+(p.destR-p.outer)*correction;
+ }
+ // Spread is a smooth envelope, zero at release and landing; the
+ // individual trails retain a single continuous tangent.
+ const phase=t<=release?clamp(t/release):clamp((t-release)/(end-release));
+ const envelope=Math.pow(Math.sin(Math.PI*phase),4),spread=(random(j+17)-.5)*Math.min(r*.10,disk*.015)*envelope;
+ const px=p.x+Math.cos(a)*(r+spread)*p.span,py=p.y+Math.sin(a)*(r+spread)*p.aspect;
+ const q=rotatePoint(px,py,p.x,p.y,p.angle);return [q[0],q[1],a+p.angle,r];
+}
+function legacyAbsorptionPath(x,y,sx,sy,ex,ey,t,disk,j,edge,eject){
+ const ang=edge?edgeAngle():0,aspect=edge?.94:1,q=rotatePoint(sx,sy,x,y,-ang),z=rotatePoint(ex,ey,x,y,-ang);
+ const ax=q[0]-x,ay=(q[1]-y)/aspect,bx=z[0]-x,by=(z[1]-y)/aspect,r0=Math.hypot(ax,ay),r1=Math.hypot(bx,by),a0=Math.atan2(ay,ax),dest=Math.atan2(by,bx),seed=random(j+17);
+ // All phases share the same continuously unwrapped angular coordinate.
+ const rOuter=disk*(edge?.179:.32),rInner=disk*(edge?.137:.14),rHorizon=disk*(edge?.104:.102),sign=TURN;
+ const A=1.82,B=3.35,C=5.5;
+ const aA=a0+sign*(edge?1.8:2.05),aB=aA+sign*(edge?tau:tau*.73);
+ const delta=((sign*(dest-aB))%tau+tau)%tau, aC=aB+sign*(delta+(delta<.55?tau:0));
+ const speedA=(aA-a0)/A*.85,speedB=(aC-aB)/(C-B)*.85;const hermite=(a,b,va,vb,d,u)=>{const u2=u*u,u3=u2*u;return (2*u3-3*u2+1)*a+(u3-2*u2+u)*d*va+(-2*u3+3*u2)*b+(u3-u2)*d*vb;};let a,r;if(t<=A){const u=clamp(t/A),f=smooth(u),rApproach=Math.min(Math.max(r0,rInner),rOuter);r=mix(r0,rInner,f)+Math.max(0,rApproach-rInner)*Math.sin(Math.PI*f)*.24;a=hermite(a0,aA,0,speedA,A,u);}
+ else if(t<=B){const u=clamp((t-A)/(B-A)),f=smooth(u);a=hermite(aA,aB,speedA,speedB,B-A,u);r=mix(rInner,rHorizon,f)+Math.sin(Math.PI*f)*(rOuter-rInner)*.85;}
+ else {const u=clamp((t-B)/(C-B)),f=smooth(u);a=hermite(aB,aC,speedB,0,C-B,u);r=mix(rHorizon,eject?r1:0,f);}
+ // Tidal spread disappears at entry and exit, guaranteeing exact coordinates.
+ const spread=(seed-.5)*disk*.024*Math.sin(Math.PI*clamp(t/C)),jitter=(Math.sin(t*35+j*.5)+Math.sin(t*51+j))*.52*Math.sin(Math.PI*clamp(t/B))*clamp(disk/538,.8,2.3)*(t<B?1:0);
+ const p=rotatePoint(x+Math.cos(a)*(r+spread+jitter),y+Math.sin(a)*(r+spread+jitter)*aspect,x,y,ang);
+ return [p[0],p[1],a+ang,r];
+}
+function continuousPath(x,y,sx,sy,ex,ey,t,disk,j,edge,eject){
+ return eject?slingPoint(slingPlan(x,y,sx,sy,ex,ey,disk,edge),t,disk,j,true):legacyAbsorptionPath(x,y,sx,sy,ex,ey,t,disk,j,edge,false);
+}
+// Preserve the past trail on a native destination change. Blend only the
+// future path over a bounded interval, matching position and velocity at
+// both ends. The final native placement always takes precedence.
+function slingSampler(asset,x,y,sx,sy,ex,ey,t,disk,edge,landed){
+ const key=[x,y,sx,sy,ex,ey,disk,edge,edgeAngle(),discSpan()].join(":");
+ if(asset.pathKey===key||landed&&asset.pathSample)return asset.pathSample;
+ const plan=slingPlan(x,y,sx,sy,ex,ey,disk,edge),fresh=(time,j)=>slingPoint(plan,time,disk,j,true);
+ const prior=asset.pathSample;
+ if(!prior||t<.02)asset.pathSample=fresh;
+ else{
+  const start=t,finish=Math.max(start+.001,Math.min(SLING_END,start+.65));
+  asset.pathSample=(time,j)=>{
+   if(time<=start)return prior(time,j);
+   if(time>=finish)return fresh(time,j);
+   const a=prior(time,j),b=fresh(time,j),f=smooth(clamp((time-start)/(finish-start)));
+   return [mix(a[0],b[0],f),mix(a[1],b[1],f),mix(a[2],b[2],f),mix(a[3],b[3],f)];
+  };
+ }
+ asset.pathKey=key;return asset.pathSample;
+}
+function continuousCapture(x,y,sx,sy,ex,ey,t,col,sz,disk,edge,eject,landed=false,sample=null){
+ const end=eject?SLING_END:3.35,age=clamp(t,0,end),env=smooth(clamp(age/.32))*smooth(clamp(((eject?SLING_TAIL:end)-t)/(eject?.72:.62)));
+ if(t>=(eject?SLING_TAIL:end))return;
+ const point=sample??((time,j)=>continuousPath(x,y,sx,sy,ex,ey,time,disk,j,edge,eject));
+ const hot=col.map(v=>Math.round(v*.74+255*.26)),N=Math.max(12,Math.round(36*quality)),w=clamp(disk/538,.85,2.0);
+ // A coherent, luminous tidal stream follows the same trajectory as the fragments.
+ g.save();g.globalCompositeOperation='lighter';g.lineCap='round';
+ if(eject&&t>SLING_RELEASE){
+  const head=Math.min(t,SLING_END),start=SLING_RELEASE-.32;
+  const steps=Math.max(64,Math.ceil((head-start)*32)),pts=[];
+  for(let i=0;i<=steps;i++)pts.push(point(mix(start,head,i/steps),0).slice(0,2));
+  // Long persistent, fading spiral behind brighter moving matter.
+  trail(pts,col,env*.37,w*2.2);
+ }
+ for(let j=0;j<Math.max(3,Math.round(7*quality));j++){
+  const lag=.045+j*.047,head=clamp(t-lag,0,end),len=(eject&&age>SLING_RELEASE?1.12+j*.065:.32+j*.045)*(age>1.25&&age<3.5?1.35:1),points=[];
+  const samples=eject&&age>SLING_RELEASE?40:16;for(let k=0;k<=samples;k++)points.push(point(Math.max(0,head-len+len*k/samples),j*7).slice(0,2));
+  trail(points,j%3===0?hot:col,env*(.50+.25*random(j+81)),w*(1.6+j*.18));
+ }
+ for(let j=0;j<N;j++){let f=clamp(t-random(j+29)*.35,0,end),p=point(f,j);if(f<=0)continue;const op=env*(.35+.55*random(j+11));g.fillStyle=color(hot,op);g.beginPath();g.arc(p[0],p[1],w*(.7+random(j+7)*1.2),0,tau);g.fill();}
+ // Accretion band builds up as matter approaches, accelerates along the bending light, then fades into the outgoing stream.
+ // Draw the luminous release arc from the very same path as the fragments.
+ // No independent ellipse phase or mismatched radius can cut across it.
+ if(eject&&age>.62){
+  const aEnv=smooth(clamp((age-.62)/.9))*env;
+  for(let j=0;j<3;j++){
+   const head=clamp(t-j*.045,0,end),length=(age>SLING_RELEASE?1.10:.64)+j*.14,pts=[];
+   for(let k=0;k<=36;k++)pts.push(point(Math.max(0,head-length+length*k/36),j*7).slice(0,2));
+   trail(pts,j===0?hot:col,aEnv*(.46-j*.09),w*(2.6+j*.65));
+  }
+ }else if(!eject){
+ if(age>.62&&age<Math.min(end,4.3)){const aEnv=smooth(clamp((age-.62)/1.12))*smooth(clamp((4.3-age)/.92))*env,rotation=edge?edgeAngle():0,rr=disk*(edge?.174:.224),aspect=edge?.94:1,phase=TURN*tau*(age*.48+age*age*.17);
+  g.save();g.translate(x,y);g.rotate(rotation);
+  for(let j=0;j<5;j++){const r=rr*(.84+j*.047),a=phase+j*.82,len=1.15+j*.14;g.beginPath();g.ellipse(0,0,r,r*aspect,0,a,a+len);g.strokeStyle=color(col,aEnv*.10);g.lineWidth=w*6;g.stroke();g.strokeStyle=color(hot,aEnv*(edge&&Math.sin(a)<0?.36:.69));g.lineWidth=w*(1.2+j*.22);g.stroke();}
+  g.restore();
+ }
+ }g.restore();
+ // Real icon fragments remain visible during intake and re-form at the destination.
+ const inFade=1-smooth(clamp(age/1.92)),outFade=eject?smooth(clamp((age-SLING_RELEASE)/(SLING_END-SLING_RELEASE))):0;
+ if(age<.2)whole(sx,sy,sz,1-smooth(age/.2));
+ for(let j=0;j<64;j+=Math.max(1,Math.floor(1/quality))){const tt=Math.max(0,age-random(j+7)*.14*Math.sin(Math.PI*age/end)),p=point(tt,j),f=age<SLING_RELEASE?mix(1,.07,smooth(clamp(age/1.92))):mix(.07,1,smooth(clamp((age-SLING_RELEASE)/(SLING_END-SLING_RELEASE)))),ox=(j%8-3.5)*sz/8,oy=(Math.floor(j/8)-3.5)*sz/8,opacity=age<SLING_RELEASE?inFade:outFade*(1-smooth(clamp((age-(SLING_END-.31))/.31)));if(!landed)tile(p[0]+ox*f,p[1]+oy*f,sz/8*f,j,(random(j+44)-.5)*1.8*Math.sin(Math.PI*age/end),opacity);}
+ if(eject&&!landed&&age>SLING_END-.35){const p=point(age,0);whole(p[0],p[1],sz,smooth(clamp((age-(SLING_END-.35))/.35)));}
+}
+const TOP_IN=2.45,TOP_CENTER=3.12,TOP_EXIT=3.56,TOP_END=6.10,TOP_TAIL=6.50;
+function topSpiralPath(x,y,sx,sy,ex,ey,t,disk,j,eject){
+ if(eject)return continuousPath(x,y,sx,sy,ex,ey,t,disk,j,false,true);
+ const dx=sx-x,dy=sy-y,startR=Math.hypot(dx,dy),a0=Math.atan2(dy,dx),destR=Math.hypot(ex-x,ey-y),destA=Math.atan2(ey-y,ex-x),horizon=disk*.132;
+ const near=clamp(startR/(horizon*.92)),direct=near<.15,turns=(1.15+.55*clamp((startR-horizon)/(disk*.30)))*near;
+ const inner=Math.min(startR,horizon*.94),orbitR=Math.max(inner,Math.min(startR,horizon*1.19)),endIn=direct?.72:TOP_CENTER;
+ let r,a;
+ if(t<endIn){
+  const u=clamp(t/endIn),f=smooth(u),orbitEnd=TOP_IN/endIn;
+  if(direct){r=startR*(1-f);a=a0-tau*.12*f*near;}
+  else if(t<TOP_IN){const v=clamp(t/TOP_IN),w=smooth(v);r=mix(startR,orbitR,w);a=a0-tau*turns*(v*v*(2-v));}
+  else{const v=clamp((t-TOP_IN)/(TOP_CENTER-TOP_IN));r=orbitR*(1-smooth(v));a=a0-tau*turns-tau*.24*(v-v*v*.5)*near;}
+ }else if(!eject||t<=TOP_EXIT){return [x,y,0,0];}
+ else{
+  const u=clamp((t-TOP_EXIT)/(TOP_END-TOP_EXIT)),split=.59,turns=1.15+.30*clamp((destR-horizon)/(disk*.45)),rim=Math.min(destR*.82,horizon*1.18);
+  // The material spirals out from the center, orbits the inner disk, then peels away towards the reserved desktop position.
+  // Unwrapped angle is anchored at the destination and decreases counterclockwise throughout.
+  if(u<=split){const v=u/split;r=rim*smooth(v);a=destA+tau*turns*Math.pow(1-u,2.15);}
+  else{const v=(u-split)/(1-split);r=mix(rim,destR,smooth(v));a=destA+tau*turns*Math.pow(1-u,2.15);}
+ }
+ const spread=(random(j+17)-.5)*Math.min(r*.15,disk*.014)*Math.sin(Math.PI*clamp(t/(t<=TOP_CENTER?5.5:TOP_END)));
+ return [x+Math.cos(a)*(r+spread),y+Math.sin(a)*(r+spread),a,r];
+}
+function topCenterCapture(x,y,sx,sy,ex,ey,t,col,sz,disk,eject,landed=false){
+ const horizon=disk*.132,startR=Math.hypot(sx-x,sy-y),direct=startR<horizon*.92*.15,arrival=direct?.72:TOP_CENTER,hot=col.map(v=>Math.round(v*.75+255*.25)),w=clamp(disk/538,.9,2.2);
+ if(t>=TOP_TAIL||(!eject&&t>=arrival+.45))return;
+ const outgoing=t>TOP_EXIT;if(t>=arrival&&!outgoing)return;
+ // A single material stream, no separate decorative ring. All its pieces use the exact same center-crossing path.
+ const age=outgoing?Math.min(t,TOP_END):Math.min(t,arrival),phaseStart=outgoing?TOP_EXIT:0,phaseEnd=outgoing?TOP_END:arrival;
+ const startFade=smooth(clamp((age-phaseStart)/.19)),finishFade=smooth(clamp((phaseEnd-age)/(outgoing?.42:.32)));
+ const env=outgoing?startFade*smooth(clamp((TOP_TAIL-t)/.62)):startFade*finishFade;
+ const point=(v,j)=>topSpiralPath(x,y,sx,sy,ex,ey,v,disk,j,eject);
+ g.save();g.globalCompositeOperation='lighter';g.lineCap='round';
+ for(let j=0;j<Math.max(3,Math.round(7*quality));j++){
+  const lag=.035*j,head=clamp(age-lag,phaseStart,phaseEnd),len=(outgoing?.35:.25)+j*.039,pts=[];
+  for(let k=0;k<=24;k++){let v=Math.max(phaseStart,head-len+len*k/24);pts.push(point(v,j*7).slice(0,2));}
+  trail(pts,j%3===0?hot:col,env*(.64+.25*random(j+81)),w*(1.6+j*.22)*(outgoing?1.16:1));
+ }
+ for(let j=0;j<Math.max(12,Math.round(36*quality));j++){
+  let v=clamp(age-random(j+29)*.24,phaseStart,phaseEnd),p=point(v,j);if(v<=phaseStart)continue;
+  g.fillStyle=color(hot,env*(.35+.55*random(j+11)));g.beginPath();g.arc(p[0],p[1],w*(.65+random(j+7)*1.1),0,tau);g.fill();
+ }
+ g.restore();
+ // Keep identifiable icon fragments until they shrink into the dark center, then rebuild on the outward path.
+ const u=clamp((age-phaseStart)/(phaseEnd-phaseStart)),fragFade=outgoing?smooth(clamp(u/.30))*(1-smooth(clamp((u-.83)/.17))):1-smooth(clamp((u-.46)/.54));
+ const sizeScale=outgoing?mix(.04,1,smooth(u)):mix(1,.025,smooth(u));
+ if(!outgoing&&age<.18)whole(sx,sy,sz,1-smooth(age/.18));
+ for(let j=0;j<64;j+=Math.max(1,Math.floor(1/quality))){
+  let p=point(clamp(age-random(j+7)*.12*Math.sin(Math.PI*u),phaseStart,phaseEnd),j),ox=(j%8-3.5)*sz/8,oy=(Math.floor(j/8)-3.5)*sz/8;
+  if(!landed)tile(p[0]+ox*sizeScale,p[1]+oy*sizeScale,sz/8*sizeScale,j,(random(j+44)-.5)*1.8*Math.sin(Math.PI*u),fragFade*(outgoing?1:smooth(clamp(age/.18))));
+ }
+ if(outgoing&&!landed&&age>TOP_END-.32){const p=point(age,0);whole(p[0],p[1],sz,smooth(clamp((age-(TOP_END-.32))/.32)));}
+}
+function signalArrival(e,a,t){if(!e.eject||e.landed||a.arrivalSent||!Number.isFinite(e.arrival)||e.arrival>=e.duration||t<e.arrival)return;a.arrivalSent=true;if(window.chrome&&chrome.webview)chrome.webview.postMessage('arrival:'+e.eventId);}
+let vibrationKey='';
+function vibrateHole(running,disk){
+ let amp=0,t=0;if(s.vibration!==false)for(const [e,a,v] of running){
+ if(style==='top'){
+  const x=innerWidth/2,y=innerHeight/2,sx=(e.sx??.5)*innerWidth,sy=(e.sy??.5)*innerHeight,h=disk*.132,arrival=Math.hypot(sx-x,sy-y)<h*.92*.15?.72:TOP_CENTER;
+  if(v>=arrival+.38)continue;
+  const p=topSpiralPath(x,y,sx,sy,x,y,v,disk,0,false),near=smooth(clamp((h*1.55-p[3])/(h*.65))),f=near*smooth(clamp(v/.23))*smooth(clamp((arrival+.38-v)/.42));if(f>amp){amp=f;t=v;}
+ }else{if(v>=3.35)continue;const f=smooth(clamp(v/.45))*smooth(clamp((3.35-v)/.65));if(f>amp){amp=f;t=v;}}
+}
+ const v=V[style]||V.edge,scale=disk/(style==='top'?.77:.82)/1440,rotation=style==='edge'?(s.rotation||0):0;
+ const strength=Math.min(2.7,1.6*disk/538)*amp,dx=Math.sin(t*43)*strength,dy=Math.sin(t*57+.9)*strength*.7;
+ const key=[style,scale,rotation,discSpan(),dx,dy,V[style]?.dataset.motion].join(':');if(key===vibrationKey)return;vibrationKey=key;
+ const a=mediaAnchor[style]||[.5,.5],ax=a[0]*100,ay=a[1]*100;const tr='translate(-'+ax+'%,-'+ay+'%) translate('+dx+'px,'+dy+'px) scale('+scale+') rotate('+rotation+'deg) scaleX('+discSpan()+')';v.style.transform=P[style].style.transform=tr;
+}
+function frame(now){if(s.renderPaused&&!s.active&&!s.hold)setTimeout(()=>requestAnimationFrame(frame),250);else if(s.renderer==="static"&&!s.active&&!s.hold&&!(s.gravityStrength>0))setTimeout(()=>requestAnimationFrame(frame),100);else requestAnimationFrame(frame);gpuHealth(now);if(s.renderPaused&&!s.active&&!s.hold){gpuLast=now;gpuProgressTime=now;orbitLast=now;trailLast=now;gpuLast=now;gpuProgressTime=now;if(gpu)gpu.lastSubmissionAt=now;return;}const cap=clamp(Number(s.renderFps??30),15,1000),interval=1000/cap;if(frameCap!==cap||now-frameLast>250){frameCap=cap;frameLast=now-interval;}if(now-frameLast<interval-1.2)return;frameLast=Math.min(now,frameLast+interval);renderMode();renderRealtime(now);drawEnvironment(now);drawOrbitStars(now);drawGravity(now);const dpr=s.batteryRestricted||s.gpuQuality==="1080p"?1:Math.min(2,Math.max(1,devicePixelRatio||1)),bw=Math.round(innerWidth*dpr),bh=Math.round(innerHeight*dpr);if(c.width!==bw||c.height!==bh){c.width=bw;c.height=bh;g.setTransform(dpr,0,0,dpr,0,0);g.imageSmoothingQuality="high";dirty=true;updateVisuals();}
+ const list=Array.isArray(s.events)?s.events:(s.active?[s]:[]),stamp=Date.now(),running=[];
+ for(const e of list){const a=eventAssets.get(e.eventId);if(!a)continue;const t=Math.max(0,stamp-a.start)/1000;if(t<(e.duration??5.5))running.push([e,a,t]);}
+ const active=running.length>0;if(!dirty&&!active&&!wasActive)return;if(!dirty&&active&&now-drawn<16)return;dirty=false;drawn=now;wasActive=active;
+ let W=innerWidth,H=innerHeight,x=W/2,y=H/2,disk=displayDisk(W,H),ring=disk*.125;g.clearRect(0,0,W,H);
+ quality=Math.max(.12,Math.min(1,1.6/Math.max(1,running.length)));vibrateHole(running,disk);
+ for(const [e,a,t] of running){icon=a.icon;glow=a.glow;let col=rgb(e.hue),sx=(e.sx??.5)*W,sy=(e.sy??.5)*H,ex=(e.ex??.5)*W,ey=(e.ey??.5)*H,sz=Math.max(16,Math.min(256,Number(e.iconSize)||40));activeParticleColor=col;
+  if(!a.audioIn){a.audioIn=true;const direct=style==="top"&&Math.hypot(sx-x,sy-y)<disk*.132*.92*.15;const name=style==="top"?(direct?"icon-direct-in":"icon-top-in"):"icon-edge-in";sfx.play("icon:"+e.eventId+":in",name,t,.70,Math.max(-.65,Math.min(.65,(sx-x)/W)));}
+  const outStart=SLING_RELEASE;if(e.eject&&t>=outStart&&!a.audioOut){a.audioOut=true;sfx.play("icon:"+e.eventId+":out",style==="top"?"icon-top-out":"icon-edge-out",t-outStart,.70,Math.max(-.65,Math.min(.65,(ex-x)/W)));}
+  if(e.eject){
+   const edge=style==="edge",sample=slingSampler(a,x,y,sx,sy,ex,ey,t,disk,edge,e.landed);
+   continuousCapture(x,y,sx,sy,ex,ey,t,col,sz,disk,edge,true,e.landed,sample);
+   signalArrival(e,a,t);continue;
+  }
+  if(style==="top")topCenterCapture(x,y,sx,sy,ex,ey,t,col,sz,disk,false,e.landed);
+  else continuousCapture(x,y,sx,sy,ex,ey,t,col,sz,disk,true,false);
+ }
+}
+// The native host stays offscreen until the selected poster/video or a GPU frame is drawable.
+let startupPresented=false;
+const startupPresentTimer=setInterval(()=>{
+ if(startupPresented||!connected||!window.chrome?.webview)return;
+ const ready=s.holeEnabled===false||(gpuActive&&gpu?.completedFrames>0)||(V[style].classList.contains("active")&&V[style].readyState>=2)||(P[style].classList.contains("active")&&P[style].complete&&P[style].naturalWidth>0);
+ if(!ready)return;
+ startupPresented=true;clearInterval(startupPresentTimer);
+ // Allow a compositor turn without depending on offscreen requestAnimationFrame scheduling.
+ setTimeout(()=>chrome.webview.postMessage("startup-presentable"),50);
+},50);
+function resume(){dirty=true;poll(true);renderPolicyKey='';renderMode();}document.addEventListener("visibilitychange",resume);window.addEventListener("focus",resume);window.addEventListener("pageshow",resume);setInterval(()=>{if(s.active||performance.now()-last>15000)poll(true)},750);let wasActive=false;chooseStyle("edge");updateVisuals();if(window.chrome&&chrome.webview){chrome.webview.addEventListener("message",e=>{try{applyState(typeof e.data==="string"?JSON.parse(e.data):e.data)}catch{}});chrome.webview.postMessage("ready");}else{setInterval(poll,30);poll();connectPush();}requestAnimationFrame(frame);
+</script></body></html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

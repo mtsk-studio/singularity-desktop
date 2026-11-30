@@ -1,0 +1,31 @@
+﻿{
+    "installerSha256":  "47AD029E8C5459272B0E571F338206718D6806569C9B043DE444EE0C114CA4ED",
+    "cleanInstall":  {
+                         "status":  "partial",
+                         "evidence":  "Verified local uninstall and reinstall into cleared directory, 327 installed file hashes, registration and desktop shortcut; pristine Windows environment not available."
+                     },
+    "upgrade":  {
+                    "status":  "partial",
+                    "evidence":  "Local 1.4.7 to 1.4.8 upgrade succeeded, no restart; all 334 published non-PDB files matched installed files; no original settings keys changed; both renderers ready. Isolated Inno numeric guard passed upgrade, downgrade and same-version cases. Fresh-system upgrade remains unqualified."
+                },
+    "uninstall":  {
+                      "status":  "partial",
+                      "evidence":  "Old 1.1.12 uninstaller succeeded; final 1.2.0 uninstallation not tested after installing final version."
+                  },
+    "crashRecovery":  {
+                          "status":  "partial",
+                          "evidence":  "Isolated GPU crash, browser reconstruction and per-session audio guard owner crash passed. Physical disconnected audio endpoint and broader renderer crash matrix remain unqualified."
+                      },
+    "mixedDpiMultiMonitor":  {
+                                 "status":  "partial",
+                                 "evidence":  "Geometry and role migration tested; no physical second monitor."
+                             },
+    "rendererMatrix":  {
+                           "status":  "partial",
+                           "evidence":  "Classic and Privacy three cycles each; Edge/Top orbit pixel hashes match at 10000 stars; WebGL and Canvas2D browser tests passed; physical GPU/driver and 16K hardware matrix remains unqualified. Separate full window-close grouping fixture did not complete. Follow-up: three process-tree samples each at normal/max Intel/max Quadro/CPU, explicit NVIDIA initialization confirmed; 16K requests fell back to video at 720p budget. Real fixture bursts 3/7/10 closed all windows (cap seven simultaneous), three compositor burst tests passed."
+                       },
+    "compilerLicense":  {
+                            "status":  "partial",
+                            "evidence":  "Installed Inno Setup 6 license inspected and bundled; commercial-use status requires owner confirmation."
+                        }
+}
