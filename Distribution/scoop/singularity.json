@@ -1,0 +1,37 @@
+{
+    "version":  "1.1.0",
+    "description":  "Interactive black-hole desktop for Windows with cinematic effects.",
+    "homepage":  "https://github.com/mtsk-studio/singularity-desktop",
+    "license":  "MIT",
+    "notes":  "Installs to the current user\u0027s AppData using the official Inno installer. Administrator consent may be required for the startup service. Exit Singularity before uninstalling. Global installation is not supported yet.",
+    "architecture":  {
+                         "64bit":  {
+                                       "url":  "https://github.com/mtsk-studio/singularity-desktop/releases/download/v1.1.0/Singularity-Setup.exe",
+                                       "hash":  "cd7ed05f435ae544c7d53f950a09c6bb5800cae2a79c24047093f1e770e642d9"
+                                   }
+                     },
+    "installer":  {
+                      "script":  [
+                                     "if ($global) { throw \"Global installation is not supported by Singularity 1.1.0.\" }",
+                                     "if ($env:PROCESSOR_ARCHITECTURE -eq \u0027ARM64\u0027 -or $env:PROCESSOR_ARCHITEW6432 -eq \u0027ARM64\u0027) { throw \"ARM64 is not supported by this package.\" }",
+                                     "$p = Start-Process -FilePath \"$dir\\Singularity-Setup.exe\" -ArgumentList \u0027/SILENT\u0027, \u0027/NORESTART\u0027, \u0027/SP-\u0027 -Wait -PassThru",
+                                     "if ($p.ExitCode -ne 0) { throw \"Singularity setup failed: $($p.ExitCode)\" }"
+                                 ]
+                  },
+    "uninstaller":  {
+                        "script":  [
+                                       "$entry = Get-ItemProperty -LiteralPath \u0027HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{A78224D5-254D-467A-9E7E-FD9971564A09}_is1\u0027 -ErrorAction SilentlyContinue",
+                                       "if ($entry) { if (Get-Process -Name SingularityDesktop -ErrorAction SilentlyContinue) { throw \u0027Exit Singularity before uninstalling.\u0027 }; if ($entry.UninstallString -notmatch \u0027^\"([^\"]+\\\\unins[0-9]+\\.exe)\"$\u0027) { throw \u0027Use Windows Installed Apps to uninstall.\u0027 }; $p = Start-Process -FilePath $Matches[1] -ArgumentList \u0027/SILENT\u0027, \u0027/NORESTART\u0027 -Wait -PassThru; if ($p.ExitCode -ne 0) { throw \u0027Singularity uninstall failed.\u0027 } }"
+                                   ]
+                    },
+    "checkver":  {
+                     "github":  "https://github.com/mtsk-studio/singularity-desktop"
+                 },
+    "autoupdate":  {
+                       "architecture":  {
+                                            "64bit":  {
+                                                          "url":  "https://github.com/mtsk-studio/singularity-desktop/releases/download/v$version/Singularity-Setup.exe"
+                                                      }
+                                        }
+                   }
+}

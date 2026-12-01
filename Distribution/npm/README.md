@@ -1,0 +1,2 @@
+# Singularity Interactive Desktop
+Run `npx singularity-desktop` to download the official versioned installer, verify its pinned SHA-256 and open its installation wizard. Alternatively, `npm install -g singularity-desktop` installs the CLI, then run `singularity-desktop` explicitly. There are no installation lifecycle hooks. Windows x64, Node.js 20+; administrator consent may be required by the official installer. Uninstall the desktop application through Windows Installed Apps after exiting it.

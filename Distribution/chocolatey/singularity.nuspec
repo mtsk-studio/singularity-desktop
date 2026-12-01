@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>singularity</id>
+    <version>1.1.0</version>
+    <title>Singularity Interactive Desktop</title>
+    <authors>Singularity Interactive Desktop project contributors</authors>
+    <owners>MTSK Studio</owners>
+    <projectUrl>https://github.com/mtsk-studio/singularity-desktop</projectUrl>
+    <packageSourceUrl>https://github.com/mtsk-studio/singularity-desktop/tree/main/Distribution/chocolatey</packageSourceUrl>
+    <licenseUrl>https://github.com/mtsk-studio/singularity-desktop/blob/v1.1.0/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <summary>Interactive black-hole desktop for Windows.</summary>
+    <description>Live wallpaper, Devour, gravity and cinematic window effects. Windows 10 build 19041+ or Windows 11 x64. The official installer requests administrator consent for the startup service when required. Exit Singularity before uninstalling. The app currently installs for the invoking user.</description>
+    <tags>wallpaper desktop customization</tags>
+    <releaseNotes>https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.1.0</releaseNotes>
+    <projectSourceUrl>https://github.com/mtsk-studio/singularity-desktop</projectSourceUrl>
+    <bugTrackerUrl>https://github.com/mtsk-studio/singularity-desktop/issues</bugTrackerUrl>
+  </metadata>
+  <files><file src="tools\**" target="tools" /></files>
+</package>
