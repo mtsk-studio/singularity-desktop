@@ -41,3 +41,8 @@ Thumbs.db
 /trial-backup-path.txt
 /native-trial-benchmark.json
 /NativeGpuVideo/codex-*.txt
+
+/StartupLauncher/*.obj
+/StartupLauncher/*.res
+/startup-installer-test-path.txt
+/StartupLauncher/Install-StartupService.ps1

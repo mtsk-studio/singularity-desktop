@@ -44,7 +44,7 @@ Transform Windows into an interactive cosmic environment with cinematic black-ho
 | Experience | What it does |
 | :--- | :--- |
 | **Live wallpaper** | Edge and top views, palettes, gravitational motion, stars, nebulae and drifting debris. |
-| **Devour Classic** | Absorb your desktop and bring it back with cinematic fragments, gravitational vibration and sound. |
+| **Devour Classic and Shutdown** | Cinematic desktop absorption and restoration; optional dedicated shutdown shortcut. |
 | **Window effects** | Optional cloth-like window-close absorption, grouped effects and independent speed and sound controls. |
 | **Desktop gravity** | Visual-only icon capture, orbital ejection, random repositioning and explicitly opt-in Recycle Bin capture. |
 | **Singularity Studio** | Tune the appearance, create personal presets and configure supported displays. |
@@ -55,7 +55,7 @@ Transform Windows into an interactive cosmic environment with cinematic black-ho
 **[Download Singularity-Setup.exe](https://github.com/mtsk-studio/singularity-desktop/releases/latest/download/Singularity-Setup.exe)**
 
 1. Download the installer from the official GitHub release, optionally verifying it against the accompanying SHA256SUMS.txt.
-2. Run the installer and choose whether to enable startup with Windows.
+2. Run the installer and choose whether to enable startup with Windows. High-priority service startup is the default; Windows may request administrator approval.
 3. Launch Singularity and activate the wallpaper. Enable additional desktop effects only when you want them.
 
 Windows 10 (build 19041 or newer) and Windows 11 x64 are targeted, subject to Microsoft runtime support. Tested on Windows 11 x64. The installer includes the .NET runtime and installs Microsoft WebView2 Evergreen if missing. Internet access may be needed for that dependency.
@@ -100,9 +100,9 @@ See [SECURITY.md](SECURITY.md) for responsible reporting.
 
 ## Development
 
-Built with C#, .NET 10, WinForms, WebView2 and JavaScript/WebGL.
+Built with C#, .NET 10, WinForms, Direct3D 11, Media Foundation, HLSL and a small C++ startup service. WebView2 remains an automatic compatibility fallback.
 
-Requirements: Windows x64, .NET 10 SDK, WebView2 Evergreen Runtime and Inno Setup 6 (for installer creation).
+Requirements: Windows x64, .NET 10 SDK, MSVC x64 Build Tools and Windows SDK, WebView2 Evergreen Runtime and Inno Setup 6 (for installer creation).
 
 ```powershell
 git clone https://github.com/mtsk-studio/singularity-desktop.git

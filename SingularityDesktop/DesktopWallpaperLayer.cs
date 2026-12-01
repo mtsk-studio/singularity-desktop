@@ -7,7 +7,7 @@ internal static class DesktopWallpaperLayer {
  internal static bool Owns(IntPtr handle,IntPtr desktopParent,Rectangle targetBounds){
   var prog=Native.FindWindow("Progman",null);var list=Native.ListView();if(prog==IntPtr.Zero||list==IntPtr.Zero)return false;
   var def=Native.GetParent(list);bool raised=Native.GetParent(def)==prog&&(Native.GetWindowLong(prog,-20)&0x00200000)!=0;
-  var expected=raised?prog:Native.WallpaperHost();if(expected==IntPtr.Zero||desktopParent!=expected||!Native.IsWindowVisible(handle))return false;
+  var expected=raised?prog:Native.WallpaperHost();if(expected==IntPtr.Zero||desktopParent!=expected||Native.GetParent(handle)!=expected||!Native.IsWindowVisible(handle))return false;
   // GW_HWNDPREV: walk higher siblings, stopping at the icon host (raised desktop).
   // Ignore nonoverlapping surfaces, so multiple displays cannot fight for ordering.
   for(var w=Native.GetWindow(handle,3);w!=IntPtr.Zero;w=Native.GetWindow(w,3)){

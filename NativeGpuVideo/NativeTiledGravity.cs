@@ -14,8 +14,8 @@ internal sealed class NativeTiledGravity:IDisposable{
  readonly ID3D11Texture2D texture,output,lookup;readonly ID3D11ShaderResourceView view,outView,table;
  readonly ID3D11RenderTargetView target,outTarget;
  readonly int n,display,steps;
- bool waiting,downsample,active,disposed;int row;double tilePixels=524288,submitted,next;GravityParams packet;
- internal int Completed{get;private set;}
+ bool waiting,downsample,active,disposed;int row;double tilePixels=524288,submitted,next,frameStarted;GravityParams packet;
+ internal int Completed{get;private set;} internal double FrameSeconds{get;private set;} internal int EffectivePixels=>Completed>0?n:display;
  internal NativeTiledGravity(ID3D11Device dev,ID3D11DeviceContext ctx,string root,int n,int steps,int display){
   this.dev=dev;this.ctx=ctx;this.n=n;this.steps=steps;this.display=Math.Clamp(display,256,n);
   vs=dev.CreateVertexShader(File.ReadAllBytes(Path.Combine(root,"Gravity.vs.cso")));ps=dev.CreatePixelShader(File.ReadAllBytes(Path.Combine(root,"Gravity.ps.cso")));copy=dev.CreatePixelShader(File.ReadAllBytes(Path.Combine(root,"Copy.ps.cso")));copyVs=dev.CreateVertexShader(File.ReadAllBytes(Path.Combine(root,"Copy.vs.cso")));cb=dev.CreateBuffer(48,BindFlags.ConstantBuffer);opaque=dev.CreateBlendState(BlendDescription.Opaque);
@@ -33,13 +33,13 @@ internal sealed class NativeTiledGravity:IDisposable{
  internal ID3D11ShaderResourceView Render(SceneSettings s,double time,double phase){
   if(waiting){
    var result=ctx.GetData(fence,IntPtr.Zero,0,AsyncGetDataFlags.DoNotFlush);if(result.Code==1){if(time-submitted>10)throw new TimeoutException("Procedural GPU strip stalled");return outView;}result.CheckError();waiting=false;
-   if(downsample){downsample=false;active=false;Completed++;next=time+1d/Math.Clamp(s.RenderFps,15,240);}
+   if(downsample){downsample=false;active=false;Completed++;FrameSeconds=time-frameStarted;next=time+1d/Math.Clamp(s.RenderFps,15,240);}
    else{double elapsed=time-submitted;if(elapsed<.014)tilePixels=Math.Min(4194304,tilePixels*1.5);else if(elapsed>.05)tilePixels=Math.Max(65536,tilePixels*.65);}
   }
   if(!active){
    if(Completed==0){var preview=Params(s,phase,display);Draw(outTarget,display,0,display,in preview);}
    if(s.Paused&&Completed>0||time<next)return outView;
-   packet=Params(s,phase,n);row=0;active=true;
+   packet=Params(s,phase,n);row=0;active=true;frameStarted=time;
   }
   if(row<n){int h=Math.Min(n-row,Math.Max(1,(int)(tilePixels/n)));Draw(target,n,row,h,in packet);row+=h;Submit(time);return outView;}
   ctx.GenerateMips(view);ctx.IASetInputLayout(null!);ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);ctx.VSSetShader(copyVs);ctx.PSSetShader(copy);ctx.PSSetShaderResource(0,view);ctx.PSSetSampler(0,sampler);ctx.OMSetBlendState(opaque);ctx.OMSetRenderTargets(outTarget);ctx.RSSetViewport(new Viewport(0,0,display,display));ctx.Draw(3,0);ctx.PSSetShaderResource(0,null!);ctx.OMSetRenderTargets((ID3D11RenderTargetView)null!);downsample=true;Submit(time);return outView;

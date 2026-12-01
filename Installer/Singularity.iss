@@ -45,6 +45,8 @@ CloseApplications=no
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Bootstrapper}"; DestName: "MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
+Source: "..\StartupLauncher\SingularityStartup.exe"; Flags: dontcopy
+Source: "..\StartupLauncher\SingularityStartupSetup.exe"; Flags: dontcopy
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Icons]
@@ -86,18 +88,42 @@ procedure InitializeWizard();
 begin
   StartupPage := CreateInputOptionPage(wpSelectTasks, 'Start with Windows',
     'Choose whether Singularity should start automatically when you sign in.',
-    'Starting with Windows keeps your wallpaper and enabled desktop effects ready in the background. You can change this in Singularity or Windows Startup Apps at any time.',
+    'Startup uses the fastest supported Windows service launch. Windows may ask for administrator approval to install the startup launcher. You can turn startup off in Singularity or Windows Startup Apps.',
     True, False);
   StartupPage.Add('Allow Singularity to start automatically at sign-in');
   StartupPage.Add('Do not start automatically');
   if RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'SingularityInteractiveDesktop') then
     StartupPage.SelectedValueIndex := 0
-  else StartupPage.SelectedValueIndex := 1;
+  else if FileExists(ExpandConstant('{localappdata}\Programs\Singularity Interactive Desktop\SingularityDesktop.exe')) then StartupPage.SelectedValueIndex := 1
+  else StartupPage.SelectedValueIndex := 0;
   StartupOverride := Lowercase(ExpandConstant('{param:STARTUP|}'));
 end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := (PageID = StartupPage.ID) and WizardSilent();
+end;
+function StartupServicePath(): String;
+begin
+  Result := ExpandConstant('{commonpf64}\Singularity Startup\SingularityStartup.exe');
+end;
+function EnsureStartupService(): Boolean;
+var code: Integer; helper, installed: String;
+begin
+  Result := False;
+  ExtractTemporaryFile('SingularityStartup.exe');
+  helper := ExpandConstant('{tmp}\SingularityStartup.exe');
+  installed := StartupServicePath();
+  if FileExists(installed) and (CompareText(GetSHA256OfFile(helper), GetSHA256OfFile(installed)) = 0) then begin
+    if Exec(helper, '--status', '', SW_HIDE, ewWaitUntilTerminated, code) and (code = 0) then begin
+      Result := True; Log('Existing high-priority startup service verified.'); exit;
+    end;
+  end;
+  ExtractTemporaryFile('SingularityStartupSetup.exe');
+  if ShellExec('runas', ExpandConstant('{tmp}\SingularityStartupSetup.exe'), '--install', '', SW_HIDE, ewWaitUntilTerminated, code) and (code = 0) then begin
+    Result := Exec(helper, '--status', '', SW_HIDE, ewWaitUntilTerminated, code) and (code = 0);
+  end;
+  if Result then Log('High-priority startup service installed and verified.')
+  else Log('High-priority startup service installation declined or failed.');
 end;
 procedure ApplyStartupChoice();
 var code: Integer; args: String;
@@ -206,7 +232,12 @@ begin
 end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then begin ApplyStartupChoice(); ResumePrevious(); end;
+  if CurStep = ssPostInstall then begin
+    if not EnsureStartupService() then begin
+      if not WizardSilent() then MsgBox('High-priority startup could not be installed. Windows administrator approval is required. The existing logon fallback remains available; reinstall to enable high-priority startup.', mbError, MB_OK);
+    end;
+    ApplyStartupChoice(); ResumePrevious();
+  end;
 end;
 procedure DeinitializeSetup();
 begin
@@ -260,6 +291,11 @@ begin
   end;
   if code <> 0 then begin
     MsgBox('Windows settings recovery was incomplete. Uninstall cancelled; your recovery data is retained.', mbError, MB_OK); exit;
+  end;
+  if FileExists(StartupServicePath()) then begin
+    if not ShellExec('runas', StartupServicePath(), '--remove', '', SW_HIDE, ewWaitUntilTerminated, code) or (code <> 0) then begin
+      MsgBox('The high-priority startup service could not be removed. Approve the administrator prompt and retry uninstall.', mbError, MB_OK); exit;
+    end;
   end;
   Result := True;
 end;

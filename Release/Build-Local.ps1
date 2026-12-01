@@ -33,6 +33,10 @@ foreach($dep in $deps){
     $files|Copy-Item -Destination $dest -Force
     Write-Host "Included $($dep.name) $($dep.version) license notices"
 }
+# Native rendering is the normal production route; browser is a recovery fallback.
+Set-Content -LiteralPath (Join-Path $pub 'native-renderer-trial.enabled') 'native default' -Encoding ascii
+Set-Content -LiteralPath (Join-Path $pub 'native-cinematic-trial.enabled') 'native default' -Encoding ascii
+& (Join-Path $root 'StartupLauncher\Build-StartupService.ps1')
 if($PublishOnly){return}
 $bootstrap=Join-Path $root 'Installer\MicrosoftEdgeWebview2Setup.exe'
 if(!(Test-Path $bootstrap)){throw 'Obtain the official Microsoft WebView2 bootstrapper as described in README.'}

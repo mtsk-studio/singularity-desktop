@@ -24,12 +24,19 @@ $dll=Join-Path $pub 'SingularityDesktop.dll'
 $version=([xml](Get-Content (Join-Path $root 'SingularityDesktop\SingularityDesktop.csproj') -Raw)).Project.PropertyGroup.Version
 if($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$'){throw 'Invalid release version'}
 foreach($f in $exe,$dll){if((Get-Item -LiteralPath $f).VersionInfo.ProductVersion.Split("+")[0] -ne $version){throw "Stale or mislabeled payload: $f"} }
-foreach($f in $exe,$dll){
+foreach($f in $exe,$dll,(Join-Path $root 'StartupLauncher\SingularityStartup.exe')){
  & $SignTool sign /sha1 $thumb /fd SHA256 /tr $TimestampUrl /td SHA256 $f
  if($LASTEXITCODE){throw "Signing failed: $f"}
  & $SignTool verify /pa /all /v $f
  if($LASTEXITCODE){throw "Verification failed: $f"}
 }
+# Re-embed the signed service, then sign the elevated installer itself.
+& (Join-Path $root 'StartupLauncher\Build-StartupService.ps1') -InstallerOnly
+$helper=Join-Path $root 'StartupLauncher\SingularityStartupSetup.exe'
+& $SignTool sign /sha1 $thumb /fd SHA256 /tr $TimestampUrl /td SHA256 $helper
+if($LASTEXITCODE){throw 'Startup helper signing failed'}
+& $SignTool verify /pa /all /v $helper
+if($LASTEXITCODE){throw 'Startup helper verification failed'}
 # Inno Setup signs its own loader, temporary copies and uninstaller at compile time.
 $command='-srelease=$q'+$SignTool+'$q sign /sha1 '+$thumb+' /fd SHA256 /tr '+$TimestampUrl+' /td SHA256 $f'
 

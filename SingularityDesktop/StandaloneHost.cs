@@ -56,7 +56,7 @@ internal sealed class StandaloneHost:Form,IWallpaperRenderer {
  }
  void TryAttachReady(){
   if(disposed||parked||!ready||!presentable||Native.ListView()==IntPtr.Zero||Environment.TickCount64<retryAt)return;
-  try{Attach();if(!Visible)Show();CloseStartupPreview();watchdog.Interval=1500;fallbackTimer.Start();Publish(latest);report("Standalone renderer ready (WebView2).");_=ProbeAsync();}
+  try{Attach();if(!Visible)Show();CloseStartupPreview();EarlyWallpaper.MarkLive(device);watchdog.Interval=1500;fallbackTimer.Start();Publish(latest);report("Standalone renderer ready (WebView2).");_=ProbeAsync();}
   catch(Exception ex){attached=false;Hide();retryAt=Environment.TickCount64+500;report("Host attach pending: "+ex.Message);}
  }
  public async Task StartAsync(){

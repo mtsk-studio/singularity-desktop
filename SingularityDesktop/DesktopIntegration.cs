@@ -119,6 +119,9 @@ internal static class DesktopIntegration {
  [DllImport("user32.dll",SetLastError=true)]static extern IntPtr OpenInputDesktop(uint flags,[MarshalAs(UnmanagedType.Bool)]bool inherit,uint access);
  [DllImport("user32.dll",SetLastError=true)]static extern bool CloseDesktop(IntPtr desktop);
  [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool GetUserObjectInformation(IntPtr handle,int index,System.Text.StringBuilder value,int length,out int needed);
+ [DllImport("kernel32.dll")]static extern uint GetCurrentThreadId();
+ [DllImport("user32.dll")]static extern IntPtr GetThreadDesktop(uint id);
+ internal static bool IsUserDesktop(){var h=GetThreadDesktop(GetCurrentThreadId());if(h==IntPtr.Zero)return false;var name=new System.Text.StringBuilder(128);return GetUserObjectInformation(h,2,name,name.Capacity*2,out _)&&string.Equals(name.ToString(),"Default",StringComparison.OrdinalIgnoreCase);}
  internal static bool IsInteractiveDesktop(){
   var h=OpenInputDesktop(0,false,0x0001);if(h==IntPtr.Zero)return false;
   try{var name=new System.Text.StringBuilder(128);return GetUserObjectInformation(h,2,name,name.Capacity*2,out _)&&string.Equals(name.ToString(),"Default",StringComparison.OrdinalIgnoreCase);}finally{CloseDesktop(h);}
