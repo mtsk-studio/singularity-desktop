@@ -24,10 +24,28 @@ internal static class DesktopIntegration {
   get{if(!StartupEnabled)return false;using var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run");var approval=key?.GetValue(RunName) as byte[];return approval==null||approval.Length>0&&(approval[0]==2||approval[0]==6);}
  }
  public static void OpenStartupSettings()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:startupapps"){UseShellExecute=true});
+ // Secondary, one-shot, current-user logon route. No elevation, service, or relaunch
+ // after explicit Exit. The process checks both opt-in and Windows startup approval.
+ static string StartupTaskName=>"SingularityInteractiveDesktop-"+System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
+ internal static void SyncStartupTask(bool enabled){
+  var type=Type.GetTypeFromProgID("Schedule.Service")??throw new InvalidOperationException("Task Scheduler unavailable.");
+  dynamic service=Activator.CreateInstance(type)!;service.Connect();dynamic folder=service.GetFolder("\\");
+  if(!enabled){try{folder.DeleteTask(StartupTaskName,0);}catch(Exception ex) when(unchecked((uint)ex.HResult)==0x80070002){}return;}
+  var exe=Environment.ProcessPath??throw new InvalidOperationException("Executable path unavailable.");
+  var user=System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+  try{dynamic old=folder.GetTask(StartupTaskName);dynamic oldDef=old.Definition;dynamic oldAction=oldDef.Actions.Item(1);if((bool)old.Enabled&&string.Equals((string)oldAction.Path,exe,StringComparison.OrdinalIgnoreCase)&&(string)oldAction.Arguments=="--startup"&&(int)oldDef.Principal.RunLevel==0&&(int)oldDef.Settings.Priority==4&&((string)oldDef.Triggers.Item(1).Delay is "" or "PT0S"))return;}catch(Exception ex) when(unchecked((uint)ex.HResult)==0x80070002){}
+  dynamic def=service.NewTask(0);def.RegistrationInfo.Description="Singularity: immediate per-user logon startup, honoring Startup Apps.";
+  def.Principal.UserId=user;def.Principal.LogonType=3;def.Principal.RunLevel=0;
+  dynamic trigger=def.Triggers.Create(9);trigger.UserId=user;trigger.Delay="PT0S";
+  dynamic action=def.Actions.Create(0);action.Path=exe;action.Arguments="--startup";action.WorkingDirectory=Path.GetDirectoryName(exe);
+  def.Settings.Enabled=true;def.Settings.Priority=4;def.Settings.StartWhenAvailable=false;def.Settings.DisallowStartIfOnBatteries=false;def.Settings.StopIfGoingOnBatteries=false;def.Settings.ExecutionTimeLimit="PT0S";def.Settings.MultipleInstances=2;
+  folder.RegisterTaskDefinition(StartupTaskName,def,6,user,null,3,null);
+ }
  public static void SetStartup(bool enabled){
   using var key=Registry.CurrentUser.CreateSubKey(RunKey);
   if(enabled){var exe=Environment.ProcessPath??throw new InvalidOperationException("Executable path unavailable");var command="\""+exe+"\" --startup";key.SetValue(RunName,command,RegistryValueKind.String);if(!Equals(key.GetValue(RunName),command))throw new IOException("Startup registration did not persist");}
   else key.DeleteValue(RunName,false);
+  try{SyncStartupTask(enabled);}catch(Exception ex){Program.LogUnhandled("Startup fallback registration",ex);}
  }
  static string ArtworkPath(int size,int offset,int rotation)=>Path.Combine(Root,"black-hole-v4-"+Math.Clamp(size,0,50)+"-"+offset+"-"+rotation+".ico");
  static bool OwnedIcon(object? value){if(value is not string text||!text.EndsWith(",0"))return false;var p=text[..^2];return string.Equals(Path.GetDirectoryName(p),Root,StringComparison.OrdinalIgnoreCase)&&Path.GetFileName(p).StartsWith("black-hole",StringComparison.OrdinalIgnoreCase)&&Path.GetExtension(p).Equals(".ico",StringComparison.OrdinalIgnoreCase);}

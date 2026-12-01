@@ -1,3 +1,4 @@
+using SingularityDesktop;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -16,7 +17,7 @@ internal sealed class WindowCloseAnimation : IDisposable
     internal const int MaxWaiting=6;
     internal const long MaxWaitingBytes=128L*1024*1024, MaxQueueAge=250;
     readonly List<Capture> pending=new();
-    ClothOverlay? overlay,primed; Capture? primedCapture;long primeUntil; Bitmap[]? holeFrames;
+    ClothOverlay? overlay,primed; Capture? primedCapture;long primeUntil; CloseFrameStore? holeFrames;
     bool disposed, enabled, suspended;
     long waitingBytes;
     int windowCaptureInFlight;
@@ -35,10 +36,10 @@ internal sealed class WindowCloseAnimation : IDisposable
     }
     public void ConfigureAudio(bool on,int level)=>audio.Configure(on,level);
     public bool SetEnabled(bool value)=>SetEnabled(value,null);
-    internal bool SetEnabled(bool value,Bitmap[]? prepared)
+    internal bool SetEnabled(bool value,CloseFrameStore? prepared)
     {
         if(disposed||enabled==value||!value){
-            if(prepared!=null)foreach(var f in prepared)f.Dispose();
+            prepared?.Dispose();
             if(disposed)return false;
             if(enabled==value)return enabled;
             enabled=false;Stop();return false;
@@ -60,7 +61,7 @@ internal sealed class WindowCloseAnimation : IDisposable
         if(mouse!=IntPtr.Zero)UnhookWindowsHookEx(mouse);
         if(keyboard!=IntPtr.Zero)UnhookWindowsHookEx(keyboard);
         mouse=keyboard=IntPtr.Zero;Clear();suspended=false;
-        overlay?.Dispose();overlay=null;if(holeFrames!=null){foreach(var f in holeFrames)f.Dispose();holeFrames=null;}
+        overlay?.Dispose();overlay=null;holeFrames?.Dispose();holeFrames=null;
     }
     void Clear()
     {
@@ -348,7 +349,7 @@ internal sealed class ClothOverlay : Form
     const int NX=38, NY=28, MediaSize=768, TileW=656, TileH=288, CropX=56, CropY=240, MediaFrames=144;
     readonly Rectangle viewport, window;readonly bool fragmented;readonly Func<Rectangle,bool> centralHoleVisible;
     readonly PointF sink;
-    readonly Bitmap frame; Bitmap? nativeFrame; readonly Bitmap[] holeFrames; readonly bool ownHoleFrames; readonly float scale; readonly int[] xMap; readonly uint[] xWeights, rowA, rowB;
+    readonly Bitmap frame; Bitmap? nativeFrame; readonly CloseFrameStore holeFrames; readonly bool ownHoleFrames; readonly float scale; readonly int[] xMap; readonly uint[] xWeights, rowA, rowB;
     readonly Stopwatch clock=new();
     readonly WindSeed[] wind;
     readonly record struct WindSeed(float Angle,float Radius,float Phase,float Rate,float Width,float Twist);
@@ -388,7 +389,7 @@ internal sealed class ClothOverlay : Form
     internal event Action? Absorbed;
     internal bool ClothAbsorbed=>absorbed;
     struct Vertex{public float X,Y,U,V,Light;public Vertex(float x,float y,float u,float v,float light){X=x;Y=y;U=u;V=v;Light=light;}}
-    public ClothOverlay(Bitmap image,Rectangle bounds,Point anchor,int speed,Bitmap[]? sharedFrames=null,bool fragmented=false,Func<Rectangle,bool>? centralHoleVisible=null)
+    public ClothOverlay(Bitmap image,Rectangle bounds,Point anchor,int speed,CloseFrameStore? sharedFrames=null,bool fragmented=false,Func<Rectangle,bool>? centralHoleVisible=null)
     {
         window=bounds;this.fragmented=fragmented;this.centralHoleVisible=centralHoleVisible??(_=>false);
         duration=fragmented?DevourDurationForSpeed(speed):DurationForSpeed(speed);
@@ -435,27 +436,7 @@ internal sealed class ClothOverlay : Form
         RenderAt(now); // show the new snapshot on its very first frame, not after another animation
         return true;
     }
-    internal static unsafe Bitmap[] LoadHoleFrames()
-    {
-        using var atlas=new Bitmap(Path.Combine(AppContext.BaseDirectory,"WebWallpaper","close-hole-atlas.png"));
-        if(atlas.Width!=8*TileW||atlas.Height!=18*TileH)throw new InvalidDataException("Window close media has unexpected dimensions.");
-        var frames=new Bitmap[MediaFrames];
-        // Decode once, then copy premultiplied rows into compact frame tiles.
-        var data=atlas.LockBits(new Rectangle(0,0,atlas.Width,atlas.Height),ImageLockMode.ReadOnly,PixelFormat.Format32bppPArgb);
-        try
-        {
-            for(int i=0;i<frames.Length;i++)
-            {
-                var f=frames[i]=new Bitmap(TileW,TileH,PixelFormat.Format32bppPArgb);
-                var dst=f.LockBits(new Rectangle(0,0,TileW,TileH),ImageLockMode.WriteOnly,PixelFormat.Format32bppPArgb);
-                try{for(int y=0;y<TileH;y++)Buffer.MemoryCopy((byte*)data.Scan0+((i/8)*TileH+y)*data.Stride+(i%8)*TileW*4,(byte*)dst.Scan0+y*dst.Stride,TileW*4,TileW*4);}
-                finally{f.UnlockBits(dst);}
-            }
-            return frames;
-        }
-        catch{foreach(var f in frames)f?.Dispose();throw;}
-        finally{atlas.UnlockBits(data);}
-    }
+    internal static CloseFrameStore LoadHoleFrames()=>new(Path.Combine(AppContext.BaseDirectory,"WebWallpaper","close-hole-frames.bin"));
     protected override bool ShowWithoutActivation=>true;
     protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x80000|0x20|0x08000000|0x80;return p;}}
     public void Begin(){Prime();StartMotion();}
@@ -682,7 +663,7 @@ internal sealed class ClothOverlay : Form
         attrs.SetColorMatrix(new ColorMatrix{Matrix33=appear});
         float q=diameter/MediaSize;
         var dest=Rectangle.Round(new RectangleF((CropX-MediaSize*.5f)*q,(CropY-MediaSize*.5f)*q,TileW*q,TileH*q));
-        g.DrawImage(holeFrames[index],dest,0,0,TileW,TileH,GraphicsUnit.Pixel,attrs);
+        g.DrawImage(holeFrames.Get(index),dest,0,0,TileW,TileH,GraphicsUnit.Pixel,attrs);
         g.Restore(state);
     }
     void DrawWind(Graphics g,float t,float elapsed,float x,float y,float diameter,float endFade)
@@ -759,7 +740,7 @@ internal sealed class ClothOverlay : Form
     }
     protected override void Dispose(bool disposing)
     {
-        if(disposing){tick.Dispose();nativeFrame?.Dispose();foreach(var cloth in cloths)cloth.Image.Dispose();cloths.Clear();frame.Dispose();if(ownHoleFrames)foreach(var f in holeFrames)f?.Dispose();}
+        if(disposing){tick.Dispose();nativeFrame?.Dispose();foreach(var cloth in cloths)cloth.Image.Dispose();cloths.Clear();frame.Dispose();if(ownHoleFrames)holeFrames.Dispose();}
         if(memory!=IntPtr.Zero){if(old!=IntPtr.Zero)SelectObject(memory,old);if(dib!=IntPtr.Zero)DeleteObject(dib);DeleteDC(memory);memory=dib=IntPtr.Zero;}
         base.Dispose(disposing);
     }

@@ -8,11 +8,11 @@ internal sealed class ModeShortcutDialog:Form {
  readonly DarkButton apply,cancel,reset;
  ShortcutRecorder? recorder;DevourMode? recording;
  internal ModeShortcutDialog(Dictionary<DevourMode,DevourBinding> bindings,Func<Dictionary<DevourMode,DevourBinding>,bool> save){
-  draft=new(bindings);this.save=save;Text="Behavior shortcuts";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.None;ControlBox=false;ShowInTaskbar=false;MaximizeBox=false;MinimizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;Font=new Font("Segoe UI",10);ClientSize=new Size(440,247);BackColor=Theme.Background;ForeColor=Theme.Text;DoubleBuffered=true;
+  draft=DevourModes.Normalize(bindings);this.save=save;Text="Behavior shortcuts";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.None;ControlBox=false;ShowInTaskbar=false;MaximizeBox=false;MinimizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;Font=new Font("Segoe UI",10);ClientSize=new Size(440,247);BackColor=Theme.Background;ForeColor=Theme.Text;DoubleBuffered=true;
   Controls.Add(Theme.TitleBar(this,"Behavior shortcuts",false));
   var hint=new Label{Text="Click a dot, then press a shortcut combination.",Location=new Point(20,54),Size=new Size(400,24),ForeColor=Theme.Muted};Controls.Add(hint);
   int y=89;
-  foreach(var mode in Enum.GetValues<DevourMode>()){
+  foreach(var mode in new[]{DevourMode.Classic,DevourMode.Shutdown}){
    var name=new Label{Text=DevourModes.Label(mode),Location=new Point(20,y),Size=new Size(130,34),TextAlign=ContentAlignment.MiddleLeft};Controls.Add(name);
    var key=new Label{Location=new Point(151,y),Size=new Size(218,34),TextAlign=ContentAlignment.MiddleRight,ForeColor=Theme.Gold,AutoEllipsis=true};Controls.Add(key);
    var dot=new RecordingDot{Bounds=new Rectangle(382,y,34,34),AccessibleName="Record "+name.Text+" shortcut",AccessibleDescription="Record this mode's shortcut. Backspace clears it while recording; Escape cancels recording."};
@@ -21,7 +21,7 @@ internal sealed class ModeShortcutDialog:Form {
   status=new Label{Location=new Point(20,166),Size=new Size(400,32),Font=new Font("Segoe UI",8.5f),ForeColor=Theme.Muted};
   apply=new DarkButton{Text="Save shortcuts",Accent=true,Bounds=new Rectangle(258,205,162,34)};
   cancel=new DarkButton{Text="Cancel",DialogResult=DialogResult.Cancel,Bounds=new Rectangle(136,205,110,34)};
-  reset=new DarkButton{Text="Reset",AccessibleDescription="Restore Classic to Ctrl+D and clear Privacy. Save applies the reset.",Bounds=new Rectangle(20,205,104,34)};
+  reset=new DarkButton{Text="Reset",AccessibleDescription="Restore Classic to Ctrl+D and clear Shutdown. Save applies the reset.",Bounds=new Rectangle(20,205,104,34)};
   reset.Click+=(s,e)=>ResetDraft();
   apply.Click+=(s,e)=>{StopRecording();if(DevourModes.Normalize(draft).Count!=draft.Count){status.Text="Each mode must have a distinct shortcut.";return;}if(!save(new(draft))){status.Text="Shortcut unavailable. Choose another combination.";return;}DialogResult=DialogResult.OK;Close();};
   Controls.AddRange([status,reset,cancel,apply]);CancelButton=cancel;Theme.Apply(this);StopRecording();Deactivate+=(s,e)=>StopRecording();Shown+=(s,e)=>cancel.Focus();

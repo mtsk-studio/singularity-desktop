@@ -45,7 +45,6 @@ Transform Windows into an interactive cosmic environment with cinematic black-ho
 | :--- | :--- |
 | **Live wallpaper** | Edge and top views, palettes, gravitational motion, stars, nebulae and drifting debris. |
 | **Devour Classic** | Absorb your desktop and bring it back with cinematic fragments, gravitational vibration and sound. |
-| **Devour Privacy** | Temporarily conceal the desktop with a black screen without closing applications. Optional idle activation. |
 | **Window effects** | Optional cloth-like window-close absorption, grouped effects and independent speed and sound controls. |
 | **Desktop gravity** | Visual-only icon capture, orbital ejection, random repositioning and explicitly opt-in Recycle Bin capture. |
 | **Singularity Studio** | Tune the appearance, create personal presets and configure supported displays. |
@@ -69,17 +68,15 @@ The installer is **unsigned**; Windows may display a security warning or refuse 
 | :--- | :--- |
 | Classic Devour | Enable Devour, then Ctrl+D |
 | Restore | Same shortcut or Escape |
-| Privacy | Assign a separate shortcut in Behavior shortcuts |
-| Idle privacy | Devour > Automatic Privacy |
 | Visual customization | Singularity Studio |
 | Window animation | Window effects |
 | Startup / performance | Advanced |
 
-Privacy is a visual overlay, not a secure screen lock. Windows Win+L remains unchanged. Recycle capture is opt-in; it moves eligible files to the Recycle Bin.
+Classic Devour is a cinematic effect, not a security lock. Windows Win+L remains available. Recycle capture is opt-in; it moves eligible files to the Recycle Bin.
 
 ### Updates
 
-Run the newer release installer over an existing public release. Settings and startup choice are preserved; normal downgrades are blocked. No automatic update downloader is included.
+Run the newer release installer over an existing public release. Settings and startup choice are preserved; normal downgrades are blocked. The sidebar checks GitHub for stable releases every 12 hours and on demand. When a newer release is available, the update button downloads the official installer, verifies its SHA-256 checksum and version, and runs a silent in-place upgrade. Installation requires a user click; background checks never install automatically.
 
 For the exact previously distributed internal development build 1.4.9 only, the maintainer can explicitly migrate to the first public 1.0.0 release with /MIGRATEDEV=1. The installer checks both the old executable version and its SHA-256 before permitting this one-time exception. Arbitrary downgrades are not allowed.
 

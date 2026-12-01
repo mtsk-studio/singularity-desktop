@@ -55,7 +55,8 @@ internal sealed class RecycleVisibilityLease:IDisposable {
    }catch{Thread.Sleep(100);}
   }
   if(observed.HasValue)RememberAnchor(pos,observed.Value);
-  if(Read()?.Token==r.Token)File.Delete(Journal);
+  else if(Read()?.Token==r.Token){File.WriteAllText(Journal+".tmp",JsonSerializer.Serialize(r with{Pid=0,Start=0}));File.Move(Journal+".tmp",Journal,true);}
+  if(observed.HasValue&&Read()?.Token==r.Token)File.Delete(Journal);
  }
  internal static void RestoreStale(){Locked(()=>{var r=Read();if(r!=null&&!Alive(r))Restore(r);});}
  internal static void RunGuard(string token){

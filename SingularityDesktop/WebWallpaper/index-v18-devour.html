@@ -3,7 +3,7 @@
 "use strict";
 const c=document.getElementById('c'),g=c.getContext('2d',{alpha:true});
 const V={edge:document.createElement('video'),top:document.createElement('video')},P={},fallbackMasks={};for(const k of Object.keys(V)){const m=new Image();m.src=k+'-star-mask.png';fallbackMasks[k]=m;}
-for(const k of Object.keys(V)){let v=V[k];v.muted=true;v.loop=true;v.playsInline=true;v.preload='metadata';v.className='hole';v.style.maskImage='url('+k+'-star-mask.png)';v.poster=k+'-preview.jpg';v.src=k+'-fast.webm';document.body.append(v);v.load();let p=new Image();p.src=k+'-preview.jpg';p.className='hole';p.style.maskImage='url('+k+'-star-mask.png)';document.body.append(p);P[k]=p;}
+for(const k of Object.keys(V)){let v=V[k];v.muted=true;v.loop=true;v.playsInline=true;v.preload='metadata';v.className='hole';v.style.maskImage='url('+k+'-star-mask.png)';v.poster=k+'-preview.jpg';document.body.append(v);let p=new Image();p.src=k+'-preview.jpg';p.className='hole';p.style.maskImage='url('+k+'-star-mask.png)';document.body.append(p);P[k]=p;}
 let s={size:28,rotation:0,style:'edge',stars:260,cx:.5,cy:.5,radiusRatio:100/1080,ring:false,active:false},last=performance.now(),busy=false,connected=false,style='',dirty=true,drawn=0,settingsKey='',eventClock=0,eventKey=-1;
 let icon=new Image(),glow,quality=1,activeParticleColor=[255,255,255];const eventAssets=new Map();const sfx=window.SingularityAudio;sfx.preload(["icon-edge-in","icon-top-in","icon-direct-in","icon-edge-out","icon-top-out"]);
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t),tau=2*Math.PI;
@@ -35,6 +35,56 @@ function visualFilter(){
 }
 function removeGpu(){clearGpuHold();if(gpuPumpTimer){clearTimeout(gpuPumpTimer);gpuPumpTimer=0;}gpuProbeTarget=0;gpuEffective="";gpuMeasuredFps=0;if(gpu)try{gpu.dispose()}catch{}gpu=null;gpuLastCompleted=0;gpuProgressTime=0;reportedTier="";if(gpuCanvas)gpuCanvas.remove();gpuCanvas=null;gpuActive=false;}
 function chooseStyle(k){k=k==="top"?"top":"edge";if(k===style)return;style=k;dirty=true;updateVisuals();}
+// Classic media watchdog: a decoded frame is not proof of a healthy video layer.
+// Keep the original poster visible until the video has a non-black frame.
+const mediaHealth=new WeakMap(),mediaProbe=document.createElement('canvas');
+mediaProbe.width=mediaProbe.height=32;
+const mediaProbeCtx=mediaProbe.getContext('2d',{willReadFrequently:true});
+function videoHealth(v){let h=mediaHealth.get(v);if(!h){h={good:false,checked:-Infinity,progress:performance.now(),time:NaN,retryAt:0,attempts:0,playing:false,wasPlaying:false,healthySince:0,reason:''};mediaHealth.set(v,h);}return h;}
+function frameHasLight(v){
+ if(v.readyState<2||!v.videoWidth||v.error)return false;
+ try{mediaProbeCtx.drawImage(v,0,0,32,32);const p=mediaProbeCtx.getImageData(0,0,32,32).data;let bright=0;for(let i=0;i<p.length;i+=4)if(Math.max(p[i],p[i+1],p[i+2])>32&&++bright>=4)return true;return false;}catch{return false;}
+}
+function failMedia(v,reason){const h=videoHealth(v);h.good=false;h.reason=reason;h.healthySince=0;h.checked=performance.now();if(!h.retryAt)h.retryAt=h.checked+1000;}
+function watchMedia(k,play,now=performance.now()){
+ const v=V[k],h=videoHealth(v);
+ if(play&&!h.wasPlaying){h.progress=now;h.time=NaN;h.checked=-Infinity;}
+ h.wasPlaying=play;
+ if(now-h.checked>=1000){
+  h.checked=now;
+  if(v.error)failMedia(v,'decode error '+v.error.code);
+  else if(v.readyState<2){h.good=false;h.reason='waiting for decoded frame';if(play&&now-h.progress>5000)failMedia(v,'media load timeout');}
+  else {
+   if(!Number.isFinite(h.time)||Math.abs(v.currentTime-h.time)>.001){h.time=v.currentTime;h.progress=now;}
+   if(play&&now-h.progress>5000)failMedia(v,'playback stalled');
+   else if(!frameHasLight(v))failMedia(v,'black or unreadable frame');
+   else{h.good=true;h.reason='';h.retryAt=0;if(!h.healthySince)h.healthySince=now;if(now-h.healthySince>15000)h.attempts=0;}
+  }
+ }
+ if(play&&!h.good&&h.retryAt&&now>=h.retryAt&&h.attempts<3){
+  h.attempts++;h.retryAt=now+5000;h.progress=now;h.time=NaN;h.checked=now;h.healthySince=0;
+  // Switch back to the bundled WebM if an interpolated MP4 repeatedly fails.
+  if(h.attempts>=2&&v.dataset.motion&&v.dataset.motion!=='original'){
+   motionFailed.add(k+':'+v.dataset.motion);v.dataset.motion='original';v.src=k+'-fast.webm';
+  }
+  try{v.load();}catch(e){failMedia(v,'reload failed: '+e.message);}
+ }
+ if(play&&v.paused&&(h.attempts<3||h.good)&&!h.playing&&(!h.retryAt||now>=h.retryAt||h.attempts>0)&&now>=(h.nextPlay||0)){
+  h.playing=true;h.nextPlay=now+2000;
+  try{Promise.resolve(v.play()).catch(e=>{if(V[k]===v&&h.wasPlaying)failMedia(v,'play rejected: '+(e.name||e.message));}).finally(()=>h.playing=false);}catch(e){h.playing=false;failMedia(v,'play failed: '+e.message);}
+ }else if(!play&&!v.paused)v.pause();
+ return h.good&&v.readyState>=2&&!v.error;
+}
+function mediaDrawable(v){return videoHealth(v).good&&v.readyState>=2&&!v.error;}
+function observeMedia(k,v){
+ for(const event of ['loadeddata','playing','seeked','error','emptied'])v.addEventListener(event,()=>{
+  if(V[k]!==v)return;
+  const h=videoHealth(v);h.checked=-Infinity;if(event==='error'||event==='emptied')h.good=false;
+  if(event==='loadeddata'||event==='playing'){h.progress=performance.now();h.time=NaN;}
+  dirty=true;renderPolicyKey='';renderMode();
+ });
+}
+// End classic media watchdog.
 function renderMode(){
  const requested=s.renderer||"video",battery=!!s.batteryRestricted,staticMode=requested==="static"||(battery&&!s.active&&!s.hold),paused=!!s.renderPaused&&!s.active&&!s.hold;
  if(priorBattery&&!battery)gpuAttempt="";priorBattery=battery;
@@ -53,16 +103,16 @@ function renderMode(){
    gpuStatsTime=performance.now();gpuStatsFrames=0;gpuStatsBusy=0;gpuClock=0;gpuLast=0;gpuRenderKey="";gpuLastCompleted=0;gpuProgressTime=0;reportedTier="";gpuAutoTier=0;gpuStable=0;gpuAutoCeiling=qualityIndex(s.gpuQuality);gpuCandidate=0;gpuProbeTarget=0;gpuSamples=[];gpuNextFrame=0;gpuLastPresent=0;
   }catch(e){removeGpu();statusRender("Video fallback: "+e.message);if(requested==="procedural")try{window.chrome?.webview?.postMessage("render-failed:"+e.message);}catch{}}
  }
- const mode=staticMode?"static":(gpuActive||holdGpu)?"procedural":"video",key=[style,mode,paused,s.holeEnabled,V[style].readyState>=2,s.palette,s.temperature,s.brightness,s.glow,s.contrast,s.saturation,s.hueShift,s.starBrightness,s.discSpan].join(":");
+ const mode=staticMode?"static":(gpuActive||holdGpu)?"procedural":"video";for(const k of Object.keys(V)){if(s.holeEnabled!==false&&k===style&&mode==="video"){ensureMedia(k);watchMedia(k,!paused);}else{const v=V[k],h=videoHealth(v);h.wasPlaying=false;if(!v.paused)v.pause();if(k!==style)releaseInactiveMedia(k);}}const key=[style,mode,paused,s.holeEnabled,mediaDrawable(V[style]),s.palette,s.temperature,s.brightness,s.glow,s.contrast,s.saturation,s.hueShift,s.starBrightness,s.discSpan].join(":");
  if(key!==renderPolicyKey){renderPolicyKey=key;const filter=visualFilter();
   for(const k of Object.keys(V)){
-   const selected=s.holeEnabled!==false&&k===style,play=selected&&mode==="video"&&!paused;
-   V[k].classList.toggle("active",selected&&mode==="video"&&V[k].readyState>=2);P[k].classList.toggle("active",selected&&(mode==="static"||mode==="video"&&V[k].readyState<2));
+   const selected=s.holeEnabled!==false&&k===style;
+   V[k].classList.toggle("active",selected&&mode==="video"&&mediaDrawable(V[k]));P[k].classList.toggle("active",selected&&(mode==="static"||mode==="video"&&!mediaDrawable(V[k])));
    V[k].style.filter=P[k].style.filter=filter;
-   if(play){if(V[k].paused)V[k].play().catch(()=>{});}else if(!V[k].paused)V[k].pause();
+   // Playback and recovery are handled by watchMedia, independently of the layout key.
   }
   if(holdGpu)holdGpu.style.display=mode==="procedural"&&s.holeEnabled!==false?"block":"none";if(gpuCanvas){gpuCanvas.style.display=gpuActive?"block":"none";gpuCanvas.style.filter=detailFilter();}for(const id of ["stars","plain-stars","orbit-stars"])document.getElementById(id).style.filter=starFilter();
-  if(s.holeEnabled===false)statusRender("Space environment (no black hole)");else if(!gpu&&(!wantsGpu||staticMode))statusRender(mode==="static"?"Static poster renderer":"Classic video renderer"+(paused?" (fullscreen paused)":""));
+  if(s.holeEnabled===false)statusRender("Space environment (no black hole)");else if(!gpu&&(!wantsGpu||staticMode))statusRender(mode==="static"?"Static poster renderer":(mediaDrawable(V[style])?"Classic video renderer":"Classic poster fallback: "+(videoHealth(V[style]).reason||"initializing"))+(paused?" (fullscreen paused)":""));
  }
 }
 let gpuPumpTimer=0,gpuNextFrame=0,gpuCandidate=0,gpuSamples=[],gpuLastPresent=0,gpuTrialStart=0,gpuEffective="",gpuMeasuredFps=0,gpuProbeTarget=0;
@@ -138,7 +188,7 @@ window.takeDevourDisc=()=>{
   const ctx=c.getContext('2d');ctx.filter=detailFilter();ctx.drawImage(gpuCanvas,0,0,n,n);
   return {kind:'gpu',image:c.toDataURL('image/png'),extent:parseFloat(gpuCanvas.style.width),renderer:s.renderer};
  }
- if(s.renderer==='static'||s.batteryRestricted)return {kind:'static',renderer:s.renderer};
+ if(s.renderer==='static'||s.batteryRestricted||!mediaDrawable(V[style]))return {kind:'static',renderer:s.renderer};
  const v=V[style];return {kind:'video',renderer:s.renderer,phase:(v.currentTime/(v.duration||6))%1,tag:v.dataset.motion||'original'};
 };
 
@@ -160,27 +210,35 @@ function drawGravity(now){
  }
  trailCtx.globalCompositeOperation="source-over";
 }
-for(const k of Object.keys(V)){V[k].addEventListener('loadeddata',()=>{if(!(window.chrome&&chrome.webview))fetch('http://127.0.0.1:18764/media?loaded='+k+'&width='+V[k].videoWidth+'&height='+V[k].videoHeight).catch(()=>{});dirty=true;renderPolicyKey='';renderMode()});V[k].addEventListener('error',()=>{if(!(window.chrome&&chrome.webview))fetch('http://127.0.0.1:18764/media?error='+k+'&code='+(V[k].error?.code||0)).catch(()=>{})});}
+for(const k of Object.keys(V))observeMedia(k,V[k]);
 // Offline interpolated 60fps clips; keep the current media visible until
 // the replacement decodes the same normalized loop phase.
 const motionPending={},motionFailed=new Set();
 function motionSpec(speed){const rate=clamp(Number(speed??100),25,200)/100;return rate<.5?{tag:"quarter",factor:4,rate:rate*4}:rate<.9?{tag:"half",factor:2,rate:rate*2}:{tag:"smooth",factor:1,rate};}
+function releaseMedia(v){v.pause();v.removeAttribute("src");v.load();}
+function releaseInactiveMedia(k){
+ const pending=motionPending[k];if(pending){delete motionPending[k];releaseMedia(pending.video);pending.video.remove();}
+ const v=V[k];if(v.hasAttribute("src")){releaseMedia(v);delete v.dataset.motion;mediaHealth.delete(v);}
+}
+function ensureMedia(k){const v=V[k];if(!v.hasAttribute("src")){mediaHealth.delete(v);v.dataset.motion="original";v.src=k+"-fast.webm";v.load();}}
 function syncMotion(k,speed){
+ ensureMedia(k);
  const q=motionSpec(speed),old=V[k],tag=old.dataset.motion||"original";
- if(tag===q.tag){if(motionPending[k]){motionPending[k].video.remove();delete motionPending[k];}if(old.playbackRate!==q.rate)old.playbackRate=q.rate;return;}
+ if(tag===q.tag){if(motionPending[k]){const previous=motionPending[k].video;delete motionPending[k];releaseMedia(previous);previous.remove();}if(old.playbackRate!==q.rate)old.playbackRate=q.rate;return;}
  const interim=clamp(Number(speed??100),25,200)/100*(tag==="quarter"?4:tag==="half"?2:1);old.playbackRate=Math.min(4,interim);if(motionPending[k]?.tag===q.tag){motionPending[k].rate=q.rate;motionPending[k].fallback=interim;return;}
- if(motionPending[k]){motionPending[k].video.remove();delete motionPending[k];}
+ if(motionPending[k]){const previous=motionPending[k].video;delete motionPending[k];releaseMedia(previous);previous.remove();}
  if(motionFailed.has(k+":"+q.tag)||!old.canPlayType('video/mp4; codecs="avc1.640033"')){old.playbackRate=Math.min(4,interim);return;}
  const next=document.createElement("video");next.muted=true;next.loop=true;next.playsInline=true;next.preload="auto";next.className="hole";next.style.cssText=old.style.cssText;next.style.maskImage=old.style.maskImage;next.poster=old.poster;next.dataset.motion=q.tag;
  const ticket={tag:q.tag,video:next,rate:q.rate,fallback:interim};motionPending[k]=ticket;
- function commit(){if(motionPending[k]!==ticket||next.readyState<2)return;delete motionPending[k];next.playbackRate=ticket.rate;next.classList.toggle("active",old.classList.contains("active"));old.pause();V[k]=next;old.remove();layoutKey="";vibrationKey="";renderPolicyKey="";updateVisuals();renderMode();try{window.chrome?.webview?.postMessage("motion-ready:"+k+":"+q.tag+":"+next.videoWidth+"x"+next.videoHeight);}catch{}}
+ function commit(){if(motionPending[k]!==ticket||next.readyState<2)return;if(!frameHasLight(next)){reject();return;}delete motionPending[k];next.playbackRate=ticket.rate;next.classList.toggle("active",old.classList.contains("active"));old.pause();V[k]=next;observeMedia(k,next);releaseMedia(old);old.remove();layoutKey="";vibrationKey="";renderPolicyKey="";updateVisuals();renderMode();try{window.chrome?.webview?.postMessage("motion-ready:"+k+":"+q.tag+":"+next.videoWidth+"x"+next.videoHeight);}catch{}}
  next.addEventListener("loadeddata",()=>{if(motionPending[k]!==ticket)return;const phase=(old.currentTime/(old.duration||6))%1;const pos=phase*(next.duration||6*q.factor);if(pos>.03){next.addEventListener("seeked",commit,{once:true});next.currentTime=pos;}else commit();},{once:true});
- next.addEventListener("error",()=>{if(motionPending[k]===ticket){delete motionPending[k];motionFailed.add(k+":"+q.tag);next.remove();old.playbackRate=Math.min(4,ticket.fallback);}},{once:true});
+ function reject(){if(motionPending[k]===ticket){delete motionPending[k];motionFailed.add(k+":"+q.tag);releaseMedia(next);next.remove();old.playbackRate=Math.min(4,ticket.fallback);}}
+ next.addEventListener("error",reject,{once:true});setTimeout(reject,12000);
  document.body.append(next);next.src=k+"-"+q.tag+".mp4";next.load();
 }
 let push=false,feed=null,revision=-1,session=null;
 function applyState(q){if(!q.style)return;if(q.session&&q.session!==session){session=q.session;revision=-1;eventAssets.clear();sfx.stopAll();dirty=true;}if(Number.isFinite(q.revision)){if(q.revision<revision)return;revision=q.revision;}
- let now=performance.now();if(s.renderPaused&&!q.renderPaused){gpuLast=0;gpuLastPresent=0;gpuProgressTime=now;gpuSamples=[];gpuNextFrame=0;}s=q;if(!s.renderPaused)drawEnvironment(now);syncMotion(s.style==="top"?"top":"edge",s.style==="top"?s.topSpeed:s.edgeSpeed);sfx.configure(q.soundEnabled,q.soundVolume);last=now;chooseStyle(s.style);renderMode();requestGpuPump();
+ let now=performance.now();if(s.renderPaused&&!q.renderPaused){gpuLast=0;gpuLastPresent=0;gpuProgressTime=now;gpuSamples=[];gpuNextFrame=0;}s=q;if(!s.renderPaused)drawEnvironment(now);chooseStyle(s.style);if(s.holeEnabled!==false&&s.renderer!=="static"&&!s.batteryRestricted)syncMotion(style,style==="top"?s.topSpeed:s.edgeSpeed);sfx.configure(q.soundEnabled,q.soundVolume);last=now;renderMode();requestGpuPump();
  const list=Array.isArray(s.events)?s.events:(s.active?[s]:[]),ids=new Set(list.map(e=>e.eventId));
  for(const id of eventAssets.keys())if(!ids.has(id)){sfx.stopPrefix("icon:"+id+":");eventAssets.delete(id);}
  for(const e of list){let a=eventAssets.get(e.eventId);if(!a){const im=new Image();a={icon:im,glow:sprite(e.hue),start:e.eventStartMs||Date.now()-1000*(e.t||0)};eventAssets.set(e.eventId,a);if(e.icon){im.onload=()=>dirty=true;im.src=e.icon;}}}
@@ -272,8 +330,19 @@ function updatePlainStars(W,H,n){const key=[W,H,n].join(':');if(key===plainKey)r
  function put(x,y,a){if(x>=0&&y>=0&&x<W&&y<H){const j=y*W+x;if(a>(px[j]>>>24))px[j]=((Math.round(a)<<24)|0xF6E9E1)>>>0;}}
  for(let i=0;i<n;i++){const j=i*4,x=Math.floor(pos[j]),y=Math.floor(pos[j+1]),a=pos[j+2];put(x,y,a);if(pos[j+3]){put(x+1,y,a*.65);put(x,y+1,a*.65);put(x+1,y+1,a*.3);}}plainCtx.putImageData(im,0,0);
 }
-function drawStarsCPU(W,H,x,y,disk){const q=starParams(W,H,disk),key=[W,H,q.n,disk,style,s.rotation,q.span,q.motion].join(':');if(key===starKey)return;starKey=key;prepareStars(W,H);rasterLensedStars(starPixels,starPositions,q);starCtx.putImageData(starBuffer,0,0);}
-let starWorker=null,starInFlight=false,starPending=null,starRequestId=0,starWorkerKey='';
+function drawStarsCPU(W,H,x,y,disk){const q=starParams(W,H,disk),key=[W,H,q.n,disk,style,s.rotation,q.span,q.motion].join(':');if(key===starKey)return;prepareStars(W,H);rasterLensedStars(starPixels,starPositions,q);starCtx.putImageData(starBuffer,0,0);starKey=key;}
+let starWorker=null,starInFlight=false,starPending=null,starRequestId=0,starWorkerKey='',starSentAt=0,starWorkerUrl='';
+function fallbackStars(){
+ if(starWorker)starWorker.terminate();starWorker=null;
+ if(starWorkerUrl)URL.revokeObjectURL(starWorkerUrl);starWorkerUrl='';
+ starInFlight=false;starPending=null;starWorkerKey='';starKey='';
+ if(s.holeEnabled!==false)drawStarsCPU(innerWidth,innerHeight,innerWidth/2,innerHeight/2,displayDisk(innerWidth,innerHeight));
+}
+function sendStars(q){
+ starInFlight=true;starSentAt=performance.now();
+ try{starWorker.postMessage(q);}catch{fallbackStars();}
+}
+function checkStarWorker(now){if(starWorker&&starInFlight&&now-starSentAt>5000)fallbackStars();}
 try{
  const src=[regionSample,regionContains,projectStar,moveMarkedStar,rasterLensedStars].map(f=>f.toString()).join(';')+';('+function(){
   let buf,pixels,positions,W0=0,H0=0,canvas,ctx;
@@ -283,11 +352,11 @@ try{
    rasterLensedStars(pixels,positions,q);ctx.putImageData(buf,0,0);const bitmap=canvas.transferToImageBitmap();self.postMessage({id,W,H,bitmap},[bitmap]);
   };
  }.toString()+')()';
- if(typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'){starWorker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));starWorker.onmessage=({data:q})=>{starInFlight=false;
+ if(typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'){starWorkerUrl=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));starWorker=new Worker(starWorkerUrl);starWorker.onmessage=({data:q})=>{if(!starWorker){q.bitmap?.close();return;}starInFlight=false;try{
   if(q.id===starRequestId){if(starsCanvas.width!==q.W||starsCanvas.height!==q.H){starsCanvas.width=q.W;starsCanvas.height=q.H;}starCtx.clearRect(0,0,q.W,q.H);starCtx.drawImage(q.bitmap,0,0);}q.bitmap.close();
-  if(starPending){const p=starPending;starPending=null;starInFlight=true;starWorker.postMessage(p);}};
-  starWorker.onerror=()=>{starWorker.terminate();starWorker=null;starInFlight=false;starPending=null;starKey='';drawStarsCPU(innerWidth,innerHeight,innerWidth/2,innerHeight/2,displayDisk(innerWidth,innerHeight));};}
-}catch(e){starWorker=null;}
+  if(starPending){const p=starPending;starPending=null;sendStars(p);}}catch{q.bitmap?.close();fallbackStars();}};
+  starWorker.onerror=fallbackStars;starWorker.onmessageerror=fallbackStars;}
+}catch(e){starWorker=null;if(starWorkerUrl)URL.revokeObjectURL(starWorkerUrl);starWorkerUrl='';}
 const orbitCanvas=document.getElementById('orbit-stars'),orbitCtx=orbitCanvas.getContext('2d');
 let orbitKey='',orbitList=[],orbitPhase=0,orbitLast=0,orbitDrawn=0,orbitImage=null,orbitPixels=null,orbitBounds=null,orbitMask=null;
 function drawOrbitStars(now){
@@ -310,12 +379,12 @@ function drawOrbitStars(now){
  rasterLensedStars(orbitPixels,null,{...q,animated:true,candidates:orbitList,seconds:orbitPhase,bounds:orbitBounds,pixelMask:orbitMask});
  orbitCtx.putImageData(orbitImage,orbitBounds.x,orbitBounds.y);
 }
-function drawStars(W,H,x,y,disk){if(s.holeEnabled===false)updatePlainStars(W,H,starParams(W,H,disk).n);else if(plainKey){plainCanvas.width=plainCanvas.height=1;plainKey="";}plainCanvas.style.display=s.holeEnabled===false?"block":"";starsCanvas.style.display=s.holeEnabled===false?"none":"";if(s.holeEnabled===false)return;if(!starWorker)return drawStarsCPU(W,H,x,y,disk);const p=starParams(W,H,disk),key=[W,H,p.n,disk,style,s.rotation,p.span,p.motion].join(':');if(key===starWorkerKey)return;starWorkerKey=key;const q={...p,id:++starRequestId};if(starInFlight){starPending=q;return;}starInFlight=true;starWorker.postMessage(q);}
+function drawStars(W,H,x,y,disk){if(s.holeEnabled===false)updatePlainStars(W,H,starParams(W,H,disk).n);else if(plainKey){plainCanvas.width=plainCanvas.height=1;plainKey="";}plainCanvas.style.display=s.holeEnabled===false?"block":"";starsCanvas.style.display=s.holeEnabled===false?"none":"";if(s.holeEnabled===false)return;if(!starWorker)return drawStarsCPU(W,H,x,y,disk);if(!starKey)drawStarsCPU(W,H,x,y,disk);const p=starParams(W,H,disk),key=[W,H,p.n,disk,style,s.rotation,p.span,p.motion].join(':');if(key===starWorkerKey)return;starWorkerKey=key;const q={...p,id:++starRequestId};if(starInFlight){starPending=q;return;}sendStars(q);}
 // Static wallpaper generated from the same star rasterizer, media frame and alpha mask.
  // Never include the desktop, icons, capture ring, or animation/effect canvases.
  window.createStaticFallback=function(expected){
   if(!style||s.active||document.documentElement.classList.contains('devour-clean-capture'))return null;
-  const W=innerWidth,H=innerHeight,k=style,disk=displayDisk(W,H),m=fallbackMasks[k],source=(s.renderer!=="static"&&!s.batteryRestricted&&V[k].readyState>=2)?V[k]:P[k];
+  const W=innerWidth,H=innerHeight,k=style,disk=displayDisk(W,H),m=fallbackMasks[k],source=(s.renderer!=="static"&&!s.batteryRestricted&&mediaDrawable(V[k])&&frameHasLight(V[k]))?V[k]:P[k];
   if(W<1||H<1||!m.complete||!m.naturalWidth||!(source.videoWidth||source.naturalWidth))return null;
   if(expected.holeEnabled!==undefined&&(s.holeEnabled!==false)!==expected.holeEnabled)return null;
   if(expected.realisticSpace!==undefined&&["realisticSpace","spaceDebris","debrisDensity","debrisSize","debrisDrift","spaceDust"].some(k=>s[k]!==expected[k]))return null;
@@ -632,7 +701,7 @@ function vibrateHole(running,disk){
  const key=[style,scale,rotation,discSpan(),dx,dy,V[style]?.dataset.motion].join(':');if(key===vibrationKey)return;vibrationKey=key;
  const a=mediaAnchor[style]||[.5,.5],ax=a[0]*100,ay=a[1]*100;const tr='translate(-'+ax+'%,-'+ay+'%) translate('+dx+'px,'+dy+'px) scale('+scale+') rotate('+rotation+'deg) scaleX('+discSpan()+')';v.style.transform=P[style].style.transform=tr;
 }
-function frame(now){if(s.renderPaused&&!s.active&&!s.hold)setTimeout(()=>requestAnimationFrame(frame),250);else if(s.renderer==="static"&&!s.active&&!s.hold&&!(s.gravityStrength>0))setTimeout(()=>requestAnimationFrame(frame),100);else requestAnimationFrame(frame);gpuHealth(now);if(s.renderPaused&&!s.active&&!s.hold){gpuLast=now;gpuProgressTime=now;orbitLast=now;trailLast=now;gpuLast=now;gpuProgressTime=now;if(gpu)gpu.lastSubmissionAt=now;return;}const cap=clamp(Number(s.renderFps??30),15,1000),interval=1000/cap;if(frameCap!==cap||now-frameLast>250){frameCap=cap;frameLast=now-interval;}if(now-frameLast<interval-1.2)return;frameLast=Math.min(now,frameLast+interval);renderMode();renderRealtime(now);drawEnvironment(now);drawOrbitStars(now);drawGravity(now);const dpr=s.batteryRestricted||s.gpuQuality==="1080p"?1:Math.min(2,Math.max(1,devicePixelRatio||1)),bw=Math.round(innerWidth*dpr),bh=Math.round(innerHeight*dpr);if(c.width!==bw||c.height!==bh){c.width=bw;c.height=bh;g.setTransform(dpr,0,0,dpr,0,0);g.imageSmoothingQuality="high";dirty=true;updateVisuals();}
+function frame(now){if(s.renderPaused&&!s.active&&!s.hold)setTimeout(()=>requestAnimationFrame(frame),250);else if(s.renderer==="static"&&!s.active&&!s.hold&&!(s.gravityStrength>0))setTimeout(()=>requestAnimationFrame(frame),100);else requestAnimationFrame(frame);gpuHealth(now);if(s.renderPaused&&!s.active&&!s.hold){gpuLast=now;gpuProgressTime=now;orbitLast=now;trailLast=now;gpuLast=now;gpuProgressTime=now;if(gpu)gpu.lastSubmissionAt=now;return;}const cap=clamp(Number(s.renderFps??30),15,1000),interval=1000/cap;if(frameCap!==cap||now-frameLast>250){frameCap=cap;frameLast=now-interval;}if(now-frameLast<interval-1.2)return;frameLast=Math.min(now,frameLast+interval);renderMode();checkStarWorker(now);renderRealtime(now);drawEnvironment(now);drawOrbitStars(now);drawGravity(now);const dpr=s.batteryRestricted||s.gpuQuality==="1080p"?1:Math.min(2,Math.max(1,devicePixelRatio||1)),bw=Math.round(innerWidth*dpr),bh=Math.round(innerHeight*dpr);if(c.width!==bw||c.height!==bh){c.width=bw;c.height=bh;g.setTransform(dpr,0,0,dpr,0,0);g.imageSmoothingQuality="high";dirty=true;updateVisuals();}
  const list=Array.isArray(s.events)?s.events:(s.active?[s]:[]),stamp=Date.now(),running=[];
  for(const e of list){const a=eventAssets.get(e.eventId);if(!a)continue;const t=Math.max(0,stamp-a.start)/1000;if(t<(e.duration??5.5))running.push([e,a,t]);}
  const active=running.length>0;if(!dirty&&!active&&!wasActive)return;if(!dirty&&active&&now-drawn<16)return;dirty=false;drawn=now;wasActive=active;
@@ -654,13 +723,17 @@ function frame(now){if(s.renderPaused&&!s.active&&!s.hold)setTimeout(()=>request
 let startupPresented=false;
 const startupPresentTimer=setInterval(()=>{
  if(startupPresented||!connected||!window.chrome?.webview)return;
- const ready=s.holeEnabled===false||(gpuActive&&gpu?.completedFrames>0)||(V[style].classList.contains("active")&&V[style].readyState>=2)||(P[style].classList.contains("active")&&P[style].complete&&P[style].naturalWidth>0);
+ const ready=s.holeEnabled===false||(gpuActive&&gpu?.completedFrames>0)||(V[style].classList.contains("active")&&mediaDrawable(V[style]))||(P[style].classList.contains("active")&&P[style].complete&&P[style].naturalWidth>0);
  if(!ready)return;
+ // Offscreen rAF can be delayed; paint the initial star layer synchronously.
+ const W=innerWidth,H=innerHeight,disk=displayDisk(W,H);
+ if(s.holeEnabled===false){updatePlainStars(W,H,starParams(W,H,disk).n);plainCanvas.style.display="block";starsCanvas.style.display="none";}
+ else if(!starKey){drawStarsCPU(W,H,W/2,H/2,disk);}
  startupPresented=true;clearInterval(startupPresentTimer);
  // Allow a compositor turn without depending on offscreen requestAnimationFrame scheduling.
  setTimeout(()=>chrome.webview.postMessage("startup-presentable"),50);
 },50);
-function resume(){dirty=true;poll(true);renderPolicyKey='';renderMode();}document.addEventListener("visibilitychange",resume);window.addEventListener("focus",resume);window.addEventListener("pageshow",resume);setInterval(()=>{if(s.active||performance.now()-last>15000)poll(true)},750);let wasActive=false;chooseStyle("edge");updateVisuals();if(window.chrome&&chrome.webview){chrome.webview.addEventListener("message",e=>{try{applyState(typeof e.data==="string"?JSON.parse(e.data):e.data)}catch{}});chrome.webview.postMessage("ready");}else{setInterval(poll,30);poll();connectPush();}requestAnimationFrame(frame);
+function resume(){dirty=true;poll(true);for(const v of Object.values(V)){const h=videoHealth(v);h.checked=-Infinity;h.progress=performance.now();h.time=NaN;}renderPolicyKey='';renderMode();}document.addEventListener("visibilitychange",resume);window.addEventListener("focus",resume);window.addEventListener("pageshow",resume);setInterval(()=>{if(s.active||performance.now()-last>15000)poll(true)},750);let wasActive=false;chooseStyle("edge");updateVisuals();if(window.chrome&&chrome.webview){chrome.webview.addEventListener("message",e=>{try{applyState(typeof e.data==="string"?JSON.parse(e.data):e.data)}catch{}});chrome.webview.postMessage("ready");}else{setInterval(poll,30);poll();connectPush();}requestAnimationFrame(frame);
 </script></body></html>
 
 

@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 namespace SingularityDesktop;
 
@@ -14,17 +14,17 @@ internal sealed class DesktopMouseTrace:IDisposable {
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern IntPtr GetModuleHandle(string? m);
  [DllImport("kernel32.dll")]static extern uint GetCurrentThreadId();
  [DllImport("user32.dll")]static extern bool PostThreadMessage(uint thread,uint msg,IntPtr w,IntPtr l);
- readonly ConcurrentQueue<Sample> samples=new();readonly Thread thread;HookProc? cb;IntPtr hook,desktopList;volatile uint tid;volatile bool stopping,ready;bool down;int count;volatile bool overflow;
- public bool Ready=>ready;
+ readonly ConcurrentQueue<Sample> samples=new();readonly Thread thread;HookProc? cb;IntPtr hook,desktopList;volatile uint tid;volatile bool stopping,ready,active;bool down;int count,overflow;
+ public bool Ready=>ready;public void SetActive(bool value){active=value;if(!value)Drain(out _);}
  public void SetDesktopList(IntPtr h)=>Interlocked.Exchange(ref desktopList,h);
  public DesktopMouseTrace(){thread=new Thread(Run){IsBackground=true,Name="Singularity mouse trace"};thread.SetApartmentState(ApartmentState.STA);thread.Start();}
  void Run(){tid=GetCurrentThreadId();cb=Callback;using var context=new ApplicationContext();hook=SetWindowsHookEx(14,cb,GetModuleHandle(null),0);ready=hook!=IntPtr.Zero;try{if(ready&&!stopping)Application.Run(context);}finally{ready=false;if(hook!=IntPtr.Zero)UnhookWindowsHookEx(hook);}}
- IntPtr Callback(int n,IntPtr w,IntPtr l){if(n>=0&&!stopping){int msg=w.ToInt32();if(msg==0x201||msg==0x202||msg==0x200&&down){var m=Marshal.PtrToStructure<MouseData>(l);var p=new Point(m.X,m.Y);bool desktop=false;
+ IntPtr Callback(int n,IntPtr w,IntPtr l){if(n>=0&&!stopping&&active){int msg=w.ToInt32();if(msg==0x201||msg==0x202||msg==0x200&&down){var m=Marshal.PtrToStructure<MouseData>(l);var p=new Point(m.X,m.Y);bool desktop=false;
  if(msg==0x201){down=true;var list=Interlocked.CompareExchange(ref desktopList,IntPtr.Zero,IntPtr.Zero);var h=Native.WindowFromPoint(new Native.Pt(p.X,p.Y));desktop=Native.IsDesktopHitWindow(list,h);}
  if(msg==0x202)down=false;
- if(Interlocked.Increment(ref count)<=16384)samples.Enqueue(new(msg,p,desktop));else{Interlocked.Decrement(ref count);overflow=true;}
+ if(Interlocked.Increment(ref count)<=16384)samples.Enqueue(new(msg,p,desktop));else{Interlocked.Decrement(ref count);Interlocked.Exchange(ref overflow,1);}
  }}return CallNextHookEx(hook,n,w,l);}
- public List<Sample> Drain(out bool lost){var list=new List<Sample>();while(samples.TryDequeue(out var x)){Interlocked.Decrement(ref count);list.Add(x);}lost=overflow;overflow=false;return list;}
+ public List<Sample> Drain(out bool lost){var list=new List<Sample>();while(samples.TryDequeue(out var x)){Interlocked.Decrement(ref count);list.Add(x);}lost=Interlocked.Exchange(ref overflow,0)!=0;return list;}
  public void Dispose(){stopping=true;if(tid!=0)PostThreadMessage(tid,0x12,IntPtr.Zero,IntPtr.Zero);thread.Join(1000);}
 }
 

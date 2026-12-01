@@ -26,10 +26,7 @@ sealed class Config : IViewAppearance {
  public bool DockLeft {get;set;}=false;
  public int Stars {get;set;}=260; public int Rotation {get;set;}=0; public bool WhiteEffect {get;set;}=false; public int Animation {get;set;}=2; public bool DevourEnabled {get;set;}=false; public int DevourSpeed {get;set;}=100; public int DevourBlast {get;set;}=1; public static int NormalizeDevourSpeed(int value)=>Math.Clamp((int)Math.Round(Math.Clamp(value,50,200)/25.0)*25,50,200); public bool WindowCloseEnabled {get;set;}=false; public int WindowCloseSpeed {get;set;}=125; public int MaximizedCloseSpeed {get;set;}=150; public int WindowCloseCurveVersion {get;set;}=1; public bool WindowCloseSoundEnabled {get;set;}=true; public int WindowCloseSoundVolume {get;set;}=65; public bool Vibration {get;set;}=true; public bool SoundEnabled {get;set;}=true; public int SoundVolume {get;set;}=65; public bool IconSoundEnabled {get;set;}=true; public int IconSoundVolume {get;set;}=65;
  public bool OrbitStars {get;set;}=false; public bool RealisticSpace {get;set;}=false; public bool SpaceDebris {get;set;}=false; public int DebrisDensity {get;set;}=65; public int DebrisSize {get;set;}=50; public int DebrisDrift {get;set;}=35; public int SpaceDust {get;set;}=55; public int TopSpeed {get;set;}=100; public int EdgeSpeed {get;set;}=100; public int TopStarSpeed {get;set;}=100; public int EdgeStarSpeed {get;set;}=100; public uint DevourModifier {get;set;}=2; public int DevourKey {get;set;}=0x44;
- public DevourMode DevourBehavior {get;set;}=DevourMode.Classic;
- public int DevourTransitionSeconds {get;set;}=3;
- public bool DevourIdlePrivacy {get;set;}=false;
- public int DevourIdleMinutes {get;set;}=10;
+ public int ShutdownDevourSeconds {get;set;}=8; public DevourMode DevourBehavior {get;set;}=DevourMode.Classic;
  public Dictionary<DevourMode,DevourBinding> DevourModeBindings {get;set;}=DevourModes.DefaultBindings();
  public int PlaybackSpeed=>Style=="top"?TopSpeed:EdgeSpeed;
  public static bool ValidShortcut(uint m,int k)=>(m is 1 or 2 or 4 or 8)&&!(m==8&&k==0x4C)&&!(m==1&&k is 0x09 or 0x73)&&ShortcutKeys.Allowed(k);
@@ -47,9 +44,9 @@ sealed class Config : IViewAppearance {
   foreach(var p in (c.DisplayProfiles??new()).Values)p?.UpgradeCrimson();
  }bool retiredLegacyMode=!Enum.IsDefined(c.DevourBehavior);bool legacyShortcuts=c.Version<21;bool legacyViews=c.Version<16;bool legacyCenter=c.Version<19;if(legacyCenter){c.Align();foreach(var p in (c.DisplayProfiles??new()).Values)if(p!=null)p.CaptureX=p.CaptureY=.5;}if(c.Version<19){if(c.WindowCloseSpeed==50)c.WindowCloseSpeed=125;if(c.MaximizedCloseSpeed==100)c.MaximizedCloseSpeed=150;}if(c.Version>CurrentVersion)throw new InvalidDataException("This configuration was created by a newer version.");c.Version=CurrentVersion;
  c.Palette=WallpaperProfile.Palettes.Contains(c.Palette)?c.Palette:"original";c.Temperature=Math.Clamp(c.Temperature,2500,12000);c.Brightness=Math.Clamp(c.Brightness,25,160);c.Glow=Math.Clamp(c.Glow,0,200);c.DiscStyle=WallpaperProfile.DiscStyles.Contains(c.DiscStyle)?c.DiscStyle:"standard";c.Renderer=WallpaperProfile.Renderers.Contains(c.Renderer)?c.Renderer:"video";c.Quality=WallpaperProfile.NormalizeQuality(c.Quality);c.GpuAdapter=GraphicsAdapters.Normalize(c.GpuAdapter);if(c.GpuAdapter=="cpu"&&c.Renderer is "auto" or "procedural")c.Renderer="video";c.DynamicGravity=true;c.PauseFullscreen=true;c.DiscSpan=Math.Clamp(c.DiscSpan,70,160);c.LightSpeed=Math.Clamp(c.LightSpeed,0,300);c.Contrast=Math.Clamp(c.Contrast,50,180);c.Saturation=Math.Clamp(c.Saturation,0,200);c.HueShift=Math.Clamp(c.HueShift,-180,180);c.StarBrightness=Math.Clamp(c.StarBrightness,0,200);c.Fps=DisplayRefresh.Normalize(c.Fps);
- c.DisplayProfiles=(c.DisplayProfiles??new()).Where(x=>!string.IsNullOrEmpty(x.Key)&&x.Key.Length<128&&x.Value!=null).Take(16).GroupBy(x=>x.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(x=>x.Key,x=>{var profile=x.First().Value;profile.Normalize();return profile;},StringComparer.OrdinalIgnoreCase);c.RecycleArtworkSize=Math.Clamp(c.RecycleArtworkSize,0,150);c.RecycleArtworkOffset=Math.Clamp(c.RecycleArtworkOffset,-100,100);c.RecycleArtworkRotation=Math.Clamp(c.RecycleArtworkRotation,0,360);c.IconSoundVolume=Math.Clamp(c.IconSoundVolume,0,100);c.TopStarSpeed=Math.Clamp(c.TopStarSpeed,0,300);c.EdgeStarSpeed=Math.Clamp(c.EdgeStarSpeed,0,300);c.TopSpeed=Math.Clamp(c.TopSpeed,25,200);c.EdgeSpeed=Math.Clamp(c.EdgeSpeed,25,200);if(!ValidShortcut(c.DevourModifier,c.DevourKey)){c.DevourModifier=2;c.DevourKey=0x44;}c.Zoom=Math.Clamp(c.Zoom,100,250);c.Radius=Math.Clamp(c.Radius,35,500);c.Stars=Math.Clamp(c.Stars,0,10000);c.DebrisDensity=Math.Clamp(c.DebrisDensity,0,100);c.DebrisSize=Math.Clamp(c.DebrisSize,0,100);c.DebrisDrift=Math.Clamp(c.DebrisDrift,0,100);c.SpaceDust=Math.Clamp(c.SpaceDust,0,100);c.Rotation=Math.Clamp(c.Rotation,0,360);c.Animation=2;if(c.WindowCloseCurveVersion<1){if(c.WindowCloseSpeed==100)c.WindowCloseSpeed=50;c.WindowCloseCurveVersion=1;}c.DevourBlast=c.DevourBlast==2?2:1;c.DevourSpeed=NormalizeDevourSpeed(c.DevourSpeed);if(!Enum.IsDefined(c.DevourBehavior))c.DevourBehavior=DevourMode.Classic;c.DevourTransitionSeconds=DevourModes.Duration(c.DevourTransitionSeconds);c.DevourIdleMinutes=DevourModes.IdleMinutes(c.DevourIdleMinutes);c.DevourModeBindings=DevourModes.Normalize(c.DevourModeBindings);if(legacyShortcuts&&!retiredLegacyMode&&!c.DevourModeBindings.ContainsKey(c.DevourBehavior)&&!c.DevourModeBindings.Values.Contains(new DevourBinding(c.DevourModifier,c.DevourKey)))c.DevourModeBindings[c.DevourBehavior]=new(c.DevourModifier,c.DevourKey);c.WindowCloseSpeed=Math.Clamp(c.WindowCloseSpeed,1,200);c.MaximizedCloseSpeed=Math.Clamp(c.MaximizedCloseSpeed,35,200);c.WindowCloseSoundVolume=Math.Clamp(c.WindowCloseSoundVolume,0,100);c.SoundVolume=Math.Clamp(c.SoundVolume,0,100);c.CaptureX=double.IsFinite(c.CaptureX)?Math.Clamp(c.CaptureX,0,1):EdgeAlignX;c.CaptureY=double.IsFinite(c.CaptureY)?Math.Clamp(c.CaptureY,0,1):EdgeAlignY;c.Style=c.Style=="top"?"top":"edge";if(!Enum.IsDefined(c.Mode))c.Mode=CaptureMode.Eject;ViewAppearance.NormalizeOther(c,legacyViews);return c;} public static Config Load(){
+ c.DisplayProfiles=(c.DisplayProfiles??new()).Where(x=>!string.IsNullOrEmpty(x.Key)&&x.Key.Length<128&&x.Value!=null).Take(16).GroupBy(x=>x.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(x=>x.Key,x=>{var profile=x.First().Value;profile.Normalize();return profile;},StringComparer.OrdinalIgnoreCase);c.RecycleArtworkSize=Math.Clamp(c.RecycleArtworkSize,0,150);c.RecycleArtworkOffset=Math.Clamp(c.RecycleArtworkOffset,-100,100);c.RecycleArtworkRotation=Math.Clamp(c.RecycleArtworkRotation,0,360);c.IconSoundVolume=Math.Clamp(c.IconSoundVolume,0,100);c.TopStarSpeed=Math.Clamp(c.TopStarSpeed,0,300);c.EdgeStarSpeed=Math.Clamp(c.EdgeStarSpeed,0,300);c.TopSpeed=Math.Clamp(c.TopSpeed,25,200);c.EdgeSpeed=Math.Clamp(c.EdgeSpeed,25,200);if(!ValidShortcut(c.DevourModifier,c.DevourKey)){c.DevourModifier=2;c.DevourKey=0x44;}c.Zoom=Math.Clamp(c.Zoom,100,250);c.Radius=Math.Clamp(c.Radius,35,500);c.Stars=Math.Clamp(c.Stars,0,10000);c.DebrisDensity=Math.Clamp(c.DebrisDensity,0,100);c.DebrisSize=Math.Clamp(c.DebrisSize,0,100);c.DebrisDrift=Math.Clamp(c.DebrisDrift,0,100);c.SpaceDust=Math.Clamp(c.SpaceDust,0,100);c.Rotation=Math.Clamp(c.Rotation,0,360);c.Animation=2;if(c.WindowCloseCurveVersion<1){if(c.WindowCloseSpeed==100)c.WindowCloseSpeed=50;c.WindowCloseCurveVersion=1;}c.DevourBlast=c.DevourBlast==2?2:1;c.DevourSpeed=NormalizeDevourSpeed(c.DevourSpeed);c.DevourBehavior=DevourMode.Classic;c.ShutdownDevourSeconds=ShutdownDevour.Duration(c.ShutdownDevourSeconds);c.DevourModeBindings=DevourModes.Normalize(c.DevourModeBindings);if(legacyShortcuts&&!retiredLegacyMode&&!c.DevourModeBindings.ContainsKey(c.DevourBehavior)&&!c.DevourModeBindings.Values.Contains(new DevourBinding(c.DevourModifier,c.DevourKey)))c.DevourModeBindings[c.DevourBehavior]=new(c.DevourModifier,c.DevourKey);c.WindowCloseSpeed=Math.Clamp(c.WindowCloseSpeed,1,200);c.MaximizedCloseSpeed=Math.Clamp(c.MaximizedCloseSpeed,35,200);c.WindowCloseSoundVolume=Math.Clamp(c.WindowCloseSoundVolume,0,100);c.SoundVolume=Math.Clamp(c.SoundVolume,0,100);c.CaptureX=double.IsFinite(c.CaptureX)?Math.Clamp(c.CaptureX,0,1):EdgeAlignX;c.CaptureY=double.IsFinite(c.CaptureY)?Math.Clamp(c.CaptureY,0,1):EdgeAlignY;c.Style=c.Style=="top"?"top":"edge";if(!Enum.IsDefined(c.Mode))c.Mode=CaptureMode.Eject;ViewAppearance.NormalizeOther(c,legacyViews);return c;} public static Config Load(){
   Config c;
-  if(!File.Exists(FileName))c=new();
+  if(!File.Exists(FileName))c=ReadLastGood()??new();
   else{
    var raw=File.ReadAllText(FileName);
    try{
@@ -70,7 +67,9 @@ sealed class Config : IViewAppearance {
    }catch(JsonException){
     // Do not silently destroy corrupt data or grant integrations.
     var backup=FileName+".corrupt-"+Guid.NewGuid().ToString("N");
-    File.Copy(FileName,backup);c=new(){BlackHoleRecycleIcon=false};File.AppendAllText(Path.Combine(Program.DataRoot,"activity.log"),"Invalid settings preserved at "+Path.GetFileName(backup)+Environment.NewLine);
+    File.Copy(FileName,backup);c=new(){BlackHoleRecycleIcon=false};var recovered=false;
+    var previous=ReadLastGood();if(previous!=null){c=previous;recovered=true;}
+    File.AppendAllText(Path.Combine(Program.DataRoot,"activity.log"),"Invalid settings preserved at "+Path.GetFileName(backup)+(recovered?"; recovered last good settings.":"; safe defaults loaded.")+Environment.NewLine);
    }
   }
   c.BindPrimary(Screen.PrimaryScreen?.DeviceName??"");
@@ -87,8 +86,29 @@ sealed class Config : IViewAppearance {
   PrimaryDevice=device;return true;
  }
 
+ static Config? ReadLastGood(){
+  var path=FileName+".last-good";if(!File.Exists(path))return null;
+  try{
+   var previous=JsonSerializer.Deserialize<Config>(File.ReadAllText(path));
+   if(previous==null)return null;
+   if(previous.Version>CurrentVersion)throw new NotSupportedException("Settings backup belongs to a newer version. Install that version; your settings have not been changed.");
+   return Normalize(previous);
+  }catch(JsonException){return null;}
+ }
  internal Config? PreviewBaseline;internal Config Snapshot()=>JsonSerializer.Deserialize<Config>(JsonSerializer.Serialize(this))!;
- internal static void SaveSnapshot(Config value){var tmp=FileName+".tmp";File.WriteAllText(tmp,JsonSerializer.Serialize(value,new JsonSerializerOptions{WriteIndented=true}));File.Move(tmp,FileName,true);}
+  internal static void SaveSnapshot(Config value){
+  var bytes=System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value,new JsonSerializerOptions{WriteIndented=true}));
+  // Replace the primary and then the recovery copy atomically. If the second write
+  // fails, autosave retries; a valid primary or prior backup remains available.
+  WriteSettingsCopy(FileName,bytes);
+  WriteSettingsCopy(FileName+".last-good",bytes);
+ }
+ static void WriteSettingsCopy(string path,byte[] bytes){
+  if(File.Exists(path)&&File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes))return;
+  var tmp=path+".tmp";
+  using(var stream=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None)){stream.Write(bytes);stream.Flush(true);}
+  if(File.Exists(path))File.Replace(tmp,path,null,true);else File.Move(tmp,path);
+ }
  public void Save()=>SaveSnapshot(PreviewBaseline??this);
  internal void CommitPreview(){var candidate=Snapshot();SaveSnapshot(candidate);PreviewBaseline=candidate;}
 }
@@ -121,7 +141,7 @@ sealed class Scene {
 }
 sealed class Wallpaper:IDisposable {
  public readonly Scene View;public readonly Config Config;public readonly string Device;public readonly Rectangle Bounds,WorkingArea;
- readonly StandaloneHost host;readonly Action<Wallpaper,string,bool> graphicsRecovery;string markerKey="";readonly System.Windows.Forms.Timer tick=new(){Interval=250};bool disposed,wasPlaying;
+ readonly IWallpaperRenderer host;readonly Action<Wallpaper,string,bool> graphicsRecovery;string markerKey="";readonly System.Windows.Forms.Timer tick=new(){Interval=250};bool disposed,wasPlaying;
  public readonly string AdapterKey,ResolvedAdapter;public string ActiveAdapter=>host.ActiveAdapter;public string GpuDetails=>host.GpuDetails;public bool Ready=>host.Ready;public bool Disposed=>disposed;public string RenderStatus=>host.RenderStatus;
  public Task SetDevourHoleHidden(bool hidden)=>host.SetDevourHoleHidden(hidden);
  public Task<string?> TakeDevourRocks()=>host.TakeDevourRocks();
@@ -131,7 +151,7 @@ sealed class Wallpaper:IDisposable {
  public Task UnpinDevourRocks()=>host.UnpinDevourRocks();
  public Wallpaper(Config c,Screen screen,bool primary,Action<string> report,Action<Wallpaper,long> arrival,Action<Wallpaper,string,bool> recover,Func<bool>? canWriteFallback=null){
   graphicsRecovery=recover;Config=c;AdapterKey=c.GpuAdapter;Device=screen.DeviceName;ResolvedAdapter=GraphicsAdapters.Resolve(AdapterKey,Device);Bounds=screen.Bounds;WorkingArea=screen.WorkingArea;
-  View=new(c,Bounds.Size,ResolvedAdapter);host=new(report,id=>arrival(this,id),Device,Bounds,(why,balanced)=>graphicsRecovery(this,why,balanced),ResolvedAdapter,canWriteFallback);Publish();
+  View=new(c,Bounds.Size,ResolvedAdapter);host=new StandaloneHost(report,id=>arrival(this,id),Device,Bounds,(why,balanced)=>graphicsRecovery(this,why,balanced),ResolvedAdapter,canWriteFallback);Publish();
   tick.Tick+=(s,e)=>{bool playing=View.Playing||View.Hold;if(playing||wasPlaying)Publish();wasPlaying=playing;};tick.Start();_=host.StartAsync();
  }
  public Point Local(Point p)=>new(p.X-Bounds.X,p.Y-Bounds.Y);
@@ -247,23 +267,23 @@ sealed class DockArrowButton:Button {
 sealed class MainForm:Form {
  [DllImport("user32.dll",SetLastError=true)]static extern bool RegisterHotKey(IntPtr hWnd,int id,uint modifiers,uint key);
  [DllImport("user32.dll",SetLastError=true)]static extern bool UnregisterHotKey(IntPtr hWnd,int id);
- bool escapeRegistered,devourQueued,desktopReady;
+ bool escapeRegistered,devourQueued,desktopReady;long devourLastUsed;
  long devourQueueUntil;string? devourTargetDevice;
  DevourHost? devour; WindowCloseAnimation? windowClose;
- DevourMode queuedMode;bool queuedAutomatic,modeEditing;uint queuedInput,lastAutoInput;bool autoInputSeen;
+ DevourMode queuedMode;bool modeEditing;
  readonly Dictionary<DevourMode,DevourBinding> registeredModes=new();
  readonly Dictionary<DevourMode,DevourBinding> priorityModes=new();
  DevourPriorityHook? priorityHook;string modeRegistrationSignature="";long modeRetry,nextModeCheck;
  const int ModeHotkeyBase=0x5360;
  void ClearModeHotkeys(){priorityHook?.Dispose();priorityModes.Clear();foreach(var mode in registeredModes.Keys.ToArray())UnregisterHotKey(Handle,ModeHotkeyBase+(int)mode);registeredModes.Clear();modeRegistrationSignature="";}
  bool InstallPriority(){
-  priorityHook??=new(mode=>{try{BeginInvoke((Action)(()=>{if(!closing&&!modeEditing&&cfg.DevourEnabled&&wallpaper!=null&&priorityModes.ContainsKey(mode))DevourToggle(mode);}));}catch{}});
+  priorityHook??=new(mode=>{try{BeginInvoke((Action)(()=>{if(!closing&&!modeEditing&&EffectsActive&&cfg.DevourEnabled&&priorityModes.ContainsKey(mode))DevourToggle(mode);}));}catch{}});
   return priorityHook.SetBindings(priorityModes);
  }
- bool InstallBindings(Dictionary<DevourMode,DevourBinding> desired){
+ bool InstallBindings(Dictionary<DevourMode,DevourBinding> desired,bool strict=false){
   foreach(var p in desired){
    if(RegisterHotKey(Handle,ModeHotkeyBase+(int)p.Key,0x4000|p.Value.Modifier,(uint)p.Value.Key))registeredModes[p.Key]=p.Value;
-   else priorityModes[p.Key]=p.Value;
+   else if(p.Key==DevourMode.Shutdown){if(strict){ClearModeHotkeys();return false;}Report("Shutdown shortcut is occupied; choose another shortcut.");}else priorityModes[p.Key]=p.Value;
   }
   if(!InstallPriority()){ClearModeHotkeys();return false;}
   return true;
@@ -271,8 +291,8 @@ sealed class MainForm:Form {
  void UpdateModeHotkeys(bool force=false){
   if(auditMode||closing||modeEditing||!IsHandleCreated)return;
   long check=Environment.TickCount64;if(!force&&check<nextModeCheck)return;nextModeCheck=check+250;
-  bool want=cfg.DevourEnabled&&wallpaper!=null;
-  var desired=want?DevourModes.Normalize(cfg.DevourModeBindings):new Dictionary<DevourMode,DevourBinding>();
+  bool want=EffectsActive;
+  var desired=want?DevourModes.Normalize(cfg.DevourModeBindings):new Dictionary<DevourMode,DevourBinding>();if(!cfg.DevourEnabled)desired.Remove(DevourMode.Classic);
   string signature=string.Join(";",desired.Select(p=>$"{p.Key}:{p.Value.Modifier}:{p.Value.Key}"));
   long now=Environment.TickCount64;
   if(signature==modeRegistrationSignature&&registeredModes.Count+priorityModes.Count==desired.Count)return;
@@ -285,7 +305,7 @@ sealed class MainForm:Form {
  internal bool SaveModeBindings(Dictionary<DevourMode,DevourBinding> next){
   if(DevourModes.Normalize(next).Count!=next.Count)return false;
   var old=cfg.DevourModeBindings;ClearModeHotkeys();
-  if(!auditMode&&!InstallBindings(next))return false;
+  if(!auditMode&&!InstallBindings(next,true))return false;
   try{cfg.DevourModeBindings=new(next);if(cfg.PreviewBaseline!=null)cfg.PreviewBaseline.DevourModeBindings=new(next);cfg.Save();}
   catch{ClearModeHotkeys();cfg.DevourModeBindings=old;if(cfg.PreviewBaseline!=null)cfg.PreviewBaseline.DevourModeBindings=old;return false;}
   // The edit dialog stays active until it closes; do not intercept its input.
@@ -298,41 +318,47 @@ sealed class MainForm:Form {
   cancelShortcutRecording=()=>dialog.Close();
   try{dialog.ShowDialog(this);}finally{cancelShortcutRecording=null;modeEditing=false;if(!closing&&!updating)UpdateDevourHotkey(true);}
  }
- long nextIdlePrivacyCheck;
- void ServiceIdlePrivacy(){
-  if(!cfg.DevourEnabled||!cfg.DevourIdlePrivacy||wallpaper==null||devour?.IdlePrivacyAvailable!=true||devour.Busy||devourQueued||recordingShortcut||modeEditing||studioWindow!=null||captures.Count>0||!desktopReady)return;
-  long now=Environment.TickCount64;if(now<nextIdlePrivacyCheck)return;nextIdlePrivacyCheck=now+500;uint tick=DevourModes.InputTick;if(autoInputSeen&&tick==lastAutoInput)return;
-  if(DevourModes.IdleMilliseconds<(uint)(cfg.DevourIdleMinutes*60000)||Screen.AllScreens.Any(s=>PerformancePolicy.IsFullscreen(s.Bounds)))return;
-  lastAutoInput=tick;autoInputSeen=true;DevourToggle(DevourMode.Privacy,true);
- }
-
  const int DevourEscapeId=0x5345;
- void DevourChanged(){if(closing)return;foreach(var w in Surfaces())w.UpdateBudget(false,devour?.Busy==true);UpdateDevourHotkey(true);UpdateOverlay();if(devour?.Busy!=true){Reset();wasDown=(Native.GetAsyncKeyState(1)&0x8000)!=0;nextSnapshot=0;}}
+ void DevourChanged(){devourLastUsed=Environment.TickCount64;if(closing)return;foreach(var w in Surfaces())w.UpdateBudget(false,devour?.Busy==true);UpdateDevourHotkey(true);UpdateOverlay();if(devour?.Busy!=true){Reset();wasDown=(Native.GetAsyncKeyState(1)&0x8000)!=0;nextSnapshot=0;}}
  Wallpaper? DevourTarget(){
   if(devourQueued&&devourTargetDevice!=null)return Surfaces().FirstOrDefault(w=>w.Device==devourTargetDevice);
   var fg=Native.GetForegroundWindow();return (fg!=IntPtr.Zero?Surfaces().FirstOrDefault(w=>w.Device==Screen.FromHandle(fg).DeviceName):null)??SurfaceAt(Cursor.Position)??wallpaper;
  }
- void DevourToggle(DevourMode requested,bool automatic=false,bool servicing=false){
-  if(!Enum.IsDefined(requested))return;
+  bool queryingSession;
+ void StartShutdownDevour(bool servicing=false){
+  if(!EffectsActive||auditMode||!cfg.DevourModeBindings.ContainsKey(DevourMode.Shutdown))return;
+  if(devour?.Busy==true){if(devour.ActiveMode==DevourMode.Shutdown)devour.RequestRestore();return;}
+  if(devourQueued&&!servicing){devourQueued=false;devourTargetDevice=null;Report("Queued Devour cancelled.");return;}if(!desktopReady||studioWindow!=null||recordingShortcut||captures.Count!=0||Surfaces().Any(w=>w.View.Playing)||recycleLayer.Dragging){
+   Report("Shutdown Devour unavailable: finish current interactions or wait for the renderer.");return;
+  }
+  var current=DevourTarget();if(current==null||!current.Ready||!current.Config.HoleEnabled){Report("Shutdown Devour requires a ready black hole.");return;}
+  EnsureDevour();
+  if(devour?.Ready!=true){if(!devourQueued){queuedMode=DevourMode.Shutdown;devourTargetDevice=current.Device;devourQueued=true;devourQueueUntil=Environment.TickCount64+15000;Report("Shutdown Devour preparing; repeat shortcut to cancel.");}return;}
+  devourQueued=false;devourTargetDevice=null;
+  // The deliberately assigned shutdown shortcut is the explicit user action.
+  // Escape or the same shortcut cancels until the final black frame.
+  devour.Begin(current.Config,current.SetDevourHoleHidden,current.Bounds,cfg.DevourSpeed,cfg.DevourBlast,current.TakeDevourRocks,current.ReturnDevourRocks,current.UnpinDevourRocks,current.TakeDevourDisc,current.TakeDevourMatter,ShutdownIntent.ConfirmedPowerOff,cfg.ShutdownDevourSeconds,()=>{cfg.Save();ShutdownDevour.RequestPowerOff();Report("Windows graceful shutdown requested.");});
+ }
+ void DevourToggle(DevourMode requested,bool servicing=false){
+  if(requested==DevourMode.Shutdown){StartShutdownDevour(servicing);return;}
+  if(requested!=DevourMode.Classic)return;
   if(devour?.Busy==true){if(devour.ActiveMode!=requested){Report("Finish the current Devour behavior before starting another.");return;}if(devour.Phase=="restore"){Report("Devour restoration in progress; press again after it finishes.");return;}devour.RequestRestore();return;}
   if(recordingShortcut)return;
   if(devourQueued&&!servicing){devourQueued=false;devourTargetDevice=null;Report("Queued Devour cancelled.");return;}
-  var selected=requested;
   if(!cfg.DevourEnabled||wallpaper==null){devourQueued=false;Report("Devour is disabled or wallpaper inactive.");return;}
-  var current=DevourTarget();if(!servicing&&selected!=DevourMode.Classic&&(current==null||!current.Config.HoleEnabled))current=Surfaces().FirstOrDefault(w=>w.Config.HoleEnabled&&w.Ready);
+  var current=DevourTarget();
   if(current==null||!current.Config.HoleEnabled){devourQueued=false;devourTargetDevice=null;Report("Devour unavailable on a display without an active black hole.");return;}
-  if(!desktopReady||!current.Ready||devour?.Ready!=true||captures.Count>0||Surfaces().Any(w=>w.View.Playing)||recycleLayer.Dragging){
-   if(!devourQueued){queuedMode=selected;queuedAutomatic=automatic;queuedInput=DevourModes.InputTick;devourTargetDevice=current.Device;devourQueued=true;devourQueueUntil=Environment.TickCount64+15000;Report("Devour request retained for "+current.Device+" until renderer and capture are ready.");}return;
+  EnsureDevour();if(!desktopReady||!current.Ready||devour?.Ready!=true||captures.Count>0||Surfaces().Any(w=>w.View.Playing)||recycleLayer.Dragging){
+   if(!devourQueued){queuedMode=requested;devourTargetDevice=current.Device;devourQueued=true;devourQueueUntil=Environment.TickCount64+15000;Report("Devour request retained for "+current.Device+" until renderer and capture are ready.");}return;
   }
   devourQueued=false;devourTargetDevice=null;
-  devour.Begin(current.Config,current.SetDevourHoleHidden,current.Bounds,cfg.DevourSpeed,cfg.DevourBlast,current.TakeDevourRocks,current.ReturnDevourRocks,current.UnpinDevourRocks,current.TakeDevourDisc,current.TakeDevourMatter,selected,cfg.DevourTransitionSeconds,automatic);
+  devour.Begin(current.Config,current.SetDevourHoleHidden,current.Bounds,cfg.DevourSpeed,cfg.DevourBlast,current.TakeDevourRocks,current.ReturnDevourRocks,current.UnpinDevourRocks,current.TakeDevourDisc,current.TakeDevourMatter);
  }
  void ServiceDevourRequest(){
   if(!devourQueued)return;
-  if(queuedAutomatic&&(!cfg.DevourIdlePrivacy||DevourModes.InputTick!=queuedInput)){devourQueued=false;devourTargetDevice=null;return;}
-  if(!cfg.DevourEnabled||wallpaper==null||Environment.TickCount64>=devourQueueUntil||DevourTarget()==null){devourQueued=false;devourTargetDevice=null;Report("Devour pending request expired or disabled.");return;}
-  if(recordingShortcut||recycleLayer.Dragging)return;
-  if(desktopReady&&DevourTarget()?.Ready==true&&devour?.Ready==true&&captures.Count==0&&!Surfaces().Any(w=>w.View.Playing))DevourToggle(queuedMode,queuedAutomatic,true);
+  if(!EffectsActive||(queuedMode==DevourMode.Classic&&!cfg.DevourEnabled)||(queuedMode==DevourMode.Shutdown&&!cfg.DevourModeBindings.ContainsKey(DevourMode.Shutdown))||Environment.TickCount64>=devourQueueUntil||DevourTarget()==null){devourQueued=false;devourTargetDevice=null;Report("Devour pending request expired or disabled.");return;}
+  if(recordingShortcut||recycleLayer.Dragging)return;EnsureDevour();
+  if(desktopReady&&DevourTarget()?.Ready==true&&devour?.Ready==true&&captures.Count==0&&!Surfaces().Any(w=>w.View.Playing))DevourToggle(queuedMode,true);
  }
  bool recordingShortcut=>modeEditing;Action? cancelShortcutRecording;
  void UpdateDevourHotkey(bool force=false){
@@ -340,6 +366,15 @@ sealed class MainForm:Form {
   UpdateModeHotkeys(force);bool escapeWant=busy&&devour!.OwnsForeground;if(escapeWant&&!escapeRegistered)escapeRegistered=RegisterHotKey(Handle,DevourEscapeId,0x4000,0x1B);else if(!escapeWant&&escapeRegistered){UnregisterHotKey(Handle,DevourEscapeId);escapeRegistered=false;}
  }
  protected override void WndProc(ref Message m){
+  if(m.Msg==0x11){
+   queryingSession=true;try{base.WndProc(ref m);}finally{queryingSession=false;}
+   return;
+  }
+  if(m.Msg==0x16){
+   if(m.WParam==IntPtr.Zero){}
+   else{try{FinishClosing(CloseReason.WindowsShutDown);}catch(Exception ex){Report("Shutdown cleanup: "+ex.Message);}}
+   base.WndProc(ref m);return;
+  }
   if(m.Msg==Program.SetupCloseMessage&&Program.SetupCloseMessage!=0){
    RequestUpdateShutdown();return;
   }
@@ -363,9 +398,9 @@ sealed class MainForm:Form {
  readonly Config cfg=Config.Load();Rectangle screen=Screen.PrimaryScreen!.Bounds;readonly Dictionary<string,Wallpaper> secondary=new(StringComparer.OrdinalIgnoreCase);Wallpaper? gestureWallpaper;long nextPerformance,nextDisplayCheck,nextGravity,nextRecovery;Action? updateDock,refreshPrimaryControls,collapseSettings;string lastTopology="";StudioForm? studioWindow;string studioTopology="";Config? studioRuntime;bool studioApplying;
  readonly System.Windows.Forms.Timer poll=new(){Interval=16},save=new(){Interval=300}; bool settingsDirty,secondaryAudioDirty;double lastSliderChange=-100;bool sliderDragging;readonly List<SmoothTrackBar> sliders=[];readonly DesktopMouseTrace mouseTrace=new();readonly RecycleArtworkLayer recycleLayer=new();long nextRecycleSync;bool updating;
  readonly NotifyIcon tray;readonly CheckBox armed;readonly RoundedChoices mode;
- readonly Button activation;readonly RichTextBox logBox;RingOverlay overlay;readonly CenterHandle dot;
- readonly Stopwatch watch=Stopwatch.StartNew();readonly string log=Path.Combine(Program.DataRoot,"activity.log");
- Wallpaper? wallpaper,parkedWallpaper;long parkedUntil;bool wasDown,startedOnDesktop,cancelled,closing,gestureConsumed;Point origin,lastPoint;bool originHit,dragDistanceReached;Native.DesktopItem? sourceAtDown;CaptureMode action;bool overlayVisible;double nextSelect;Point? firstEntry;List<Native.DesktopItem> iconPositions=[];Point currentSpacing=new(90,90);double nextSnapshot,nextClearance;
+ readonly Button activation;readonly RichTextBox logBox;RingOverlay overlay;readonly CenterHandle dot;readonly RadiusHandle radiusHandle;Action? refreshRadiusControl;readonly UpdateController updater;
+ bool deactivating;int activationGeneration;bool EffectsActive=>wallpaper!=null&&!deactivating&&!closing&&!updating;Action? cancelBinTimer;readonly Stopwatch watch=Stopwatch.StartNew();readonly string log=Path.Combine(Program.DataRoot,"activity.log");
+ Wallpaper? wallpaper;bool wasDown,startedOnDesktop,cancelled,closing,gestureConsumed;Point origin,lastPoint;bool originHit,dragDistanceReached;Native.DesktopItem? sourceAtDown;CaptureMode action;bool overlayVisible;double nextSelect;Point? firstEntry;List<Native.DesktopItem> iconPositions=[];Point currentSpacing=new(90,90);double nextSnapshot,nextClearance;
  readonly List<Native.DesktopItem> candidates=[];
  sealed class CaptureJob {public required string Path,Name;public required Wallpaper Surface;public FileIdentity? Identity;public Point Original,Desired,Target,Parking,IconOffset;public Rectangle Footprint;public int ChainCount;public bool Automatic,EscapeLoop;public CaptureMode Action;public double ParkDue,Started,Due,Arrival;public bool Parked,Retargeted,RecoverOnly,Landed,ArrivalReported,AwaitDragEnd,ConsentRevoked;public long EffectId;}
  readonly List<CaptureJob> captures=[];readonly CaptureLoopGuard captureLoops=new();
@@ -378,7 +413,7 @@ sealed class MainForm:Form {
  bool rebindingDefaults;readonly bool auditMode,startupMode;bool preserveFallback;protected override bool ShowWithoutActivation=>auditMode||startupMode;
  public MainForm(bool startup=false,bool audit=false){auditMode=audit;startupMode=startup;
   Text="Singularity | Desktop Settings";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=false;BackColor=Color.FromArgb(18,20,24);ForeColor=Color.White;Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.Manual;var area=Screen.PrimaryScreen!.WorkingArea;Bounds=new Rectangle(cfg.DockLeft?area.Left:area.Right-320,area.Top,320,area.Height);
-  overlay=new(screen);dot=new(MoveCenter);
+  overlay=new(screen);dot=new(MoveCenter);radiusHandle=new(ResizeRadius);
   var side=new DarkFlowPanel{Dock=DockStyle.Fill,Padding=new Padding(14),FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,BackColor=Color.FromArgb(26,29,35)};Controls.Add(side);
   var header=new Panel{Dock=DockStyle.Top,Height=60,BackColor=side.BackColor};
   var title=new Label{Text="SINGULARITY",Font=new Font("Segoe UI Semibold",15),AutoSize=false,TextAlign=ContentAlignment.MiddleLeft,Bounds=new Rectangle(54,10,178,25),ForeColor=Theme.Text};
@@ -388,19 +423,19 @@ sealed class MainForm:Form {
   var dockButton=new DockArrowButton{Size=new Size(36,32),BackColor=header.BackColor,TabStop=false};header.Controls.Add(dockButton);dockButton.BringToFront();
   void UpdateDock(){var a=Screen.PrimaryScreen!.WorkingArea;Bounds=new Rectangle(auditMode?-4000:cfg.DockLeft?a.Left:a.Right-320,auditMode?-4000:a.Top,320,a.Height);dockButton.PointRight=cfg.DockLeft;dockButton.AccessibleName=cfg.DockLeft?"Dock sidebar right":"Dock sidebar left";dockButton.Invalidate();}
   updateDock=UpdateDock;dockButton.Click+=(s,e)=>{cfg.DockLeft=!cfg.DockLeft;UpdateDock();save.Stop();save.Start();};
-  Controls.Remove(side);var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Margin=Padding.Empty,Padding=Padding.Empty};layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,60));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,57));header.Dock=DockStyle.Fill;header.Margin=Padding.Empty;side.Margin=Padding.Empty;layout.Controls.Add(header,0,0);layout.Controls.Add(side,0,1);Controls.Add(layout);void PositionCaptionButtons(){cross.Location=new Point(header.ClientSize.Width-cross.Width,0);dockButton.Location=new Point(cross.Left-dockButton.Width,0);}header.SizeChanged+=(s,e)=>PositionCaptionButtons();PositionCaptionButtons();UpdateDock();
+  Controls.Remove(side);var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Margin=Padding.Empty,Padding=Padding.Empty};layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,60));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,108));header.Dock=DockStyle.Fill;header.Margin=Padding.Empty;side.Margin=Padding.Empty;layout.Controls.Add(header,0,0);layout.Controls.Add(side,0,1);Controls.Add(layout);void PositionCaptionButtons(){cross.Location=new Point(header.ClientSize.Width-cross.Width,0);dockButton.Location=new Point(cross.Left-dockButton.Width,0);}header.SizeChanged+=(s,e)=>PositionCaptionButtons();PositionCaptionButtons();UpdateDock();
   Label LabelFor(string t)=>new(){Text=t,AutoSize=false,Width=275,Height=34,Font=new Font("Segoe UI Semibold",10),ForeColor=Color.FromArgb(226,222,211),Margin=new Padding(0,7,0,3)};
   Button ButtonFor(string t,Action f){var b=new DarkButton{Name=t=="Auto Align"?"AutoAlign":t=="Reset to defaults"?"ResetDefaults":"",Text=t,Width=275,Height=33,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(43,47,55),ForeColor=Color.White,Margin=new Padding(0,5,0,0)};b.Click+=(s,e)=>{try{f();}catch(Exception ex){Report(ex.Message);}};return b;}
   void WireSlider(TrackBar b){if(b is SmoothTrackBar smooth)sliders.Add(smooth);b.MouseDown+=(s,e)=>{sliderDragging=true;lastSliderChange=watch.Elapsed.TotalSeconds;};b.MouseUp+=(s,e)=>{sliderDragging=false;lastSliderChange=watch.Elapsed.TotalSeconds;nextClearance=lastSliderChange+.22;};b.MouseCaptureChanged+=(s,e)=>{if(!b.Capture)sliderDragging=false;};}
   var sliderLabels=new Dictionary<TrackBar,Label>();
-  TrackBar Slider(string name,int min,int max,int val,Action<int> set,string suffix="",bool affectsWallpaper=true){var label=LabelFor(name+"  "+val+suffix);label.AutoSize=false;label.Size=new Size(275,23);label.Margin=new Padding(0,9,0,2);var bar=new SmoothTrackBar{Minimum=min,Maximum=max,Value=Math.Clamp(val,min,max),TickStyle=TickStyle.None,Width=275,Height=29,Margin=new Padding(0,0,0,5)};WireSlider(bar);bar.ValueChanged+=(s,e)=>{lastSliderChange=watch.Elapsed.TotalSeconds;set(bar.Value);label.Text=name+"  "+bar.Value+suffix;Changed(affectsWallpaper);};side.Controls.Add(label);side.Controls.Add(bar);sliderLabels.Add(bar,label);return bar;}
+  TrackBar Slider(string name,int min,int max,int val,Action<int> set,string suffix="",bool affectsWallpaper=true){var label=LabelFor(name+"  "+val+suffix);label.AutoSize=false;label.Size=new Size(275,23);label.Margin=new Padding(0,9,0,2);var bar=new SmoothTrackBar{AccessibleName=name,Minimum=min,Maximum=max,Value=Math.Clamp(val,min,max),TickStyle=TickStyle.None,Width=275,Height=29,Margin=new Padding(0,0,0,5)};WireSlider(bar);bar.ValueChanged+=(s,e)=>{lastSliderChange=watch.Elapsed.TotalSeconds;set(bar.Value);label.Text=name+"  "+bar.Value+suffix;Changed(affectsWallpaper);};side.Controls.Add(label);side.Controls.Add(bar);sliderLabels.Add(bar,label);return bar;}
   side.Controls.Add(LabelFor("Black hole view"));var style=new ViewTiles();style.SelectedIndex=cfg.Style=="top"?1:0;side.Controls.Add(style);
-  var radiusLabel=LabelFor("Effect radius");radiusLabel.AutoSize=false;radiusLabel.Size=new Size(275,23);var radiusBar=new SmoothTrackBar{Minimum=35,Maximum=500,TickStyle=TickStyle.None,Width=275,Height=29};
+  var radiusLabel=LabelFor("Effect radius");radiusLabel.AutoSize=false;radiusLabel.Size=new Size(275,23);var radiusBar=new SmoothTrackBar{AccessibleName="Effect radius",Minimum=35,Maximum=500,TickStyle=TickStyle.None,Width=275,Height=29};
   bool refresh=false;void RefreshRadius(){refresh=true;var r=cfg.EffectiveRadius(screen.Width);if(radiusBar.Value!=r)radiusBar.Value=r;radiusBar.Enabled=true;var label="Effect radius  "+r+" px";if(radiusLabel.Text!=label)radiusLabel.Text=label;refresh=false;}
-  var zoomBar=Slider("Black hole size",100,250,cfg.Zoom,v=>{cfg.Zoom=v;},"%");
+  refreshRadiusControl=RefreshRadius;var zoomBar=Slider("Black hole size",100,250,cfg.Zoom,v=>{cfg.Zoom=v;},"%");
   var rotationGroup=new Panel{Width=275,Height=56,Margin=new Padding(0,4,0,0),Visible=cfg.Style=="edge"};
   var rotationLabel=LabelFor("Edge rotation  "+cfg.Rotation+" degrees");rotationLabel.AutoSize=false;rotationLabel.Size=new Size(275,23);rotationLabel.Location=new Point(0,0);rotationGroup.Controls.Add(rotationLabel);
-  var rotationBar=new SmoothTrackBar{Minimum=0,Maximum=360,Value=cfg.Rotation,TickStyle=TickStyle.None,Width=275,Height=29,Location=new Point(0,23),SmallChange=1,LargeChange=15};
+  var rotationBar=new SmoothTrackBar{AccessibleName="Edge rotation",Minimum=0,Maximum=360,Value=cfg.Rotation,TickStyle=TickStyle.None,Width=275,Height=29,Location=new Point(0,23),SmallChange=1,LargeChange=15};
   WireSlider(rotationBar);rotationBar.ValueChanged+=(s,e)=>{lastSliderChange=watch.Elapsed.TotalSeconds;cfg.Rotation=rotationBar.Value;rotationLabel.Text="Edge rotation  "+cfg.Rotation+" degrees";Changed();};rotationGroup.Controls.Add(rotationBar);side.Controls.Add(rotationGroup);
   var starsBar=Slider("Star count",0,10000,cfg.Stars,v=>cfg.Stars=v);
   var orbitCheck=new PremiumSwitch{Text="Animate stars",Checked=cfg.OrbitStars,AutoSize=false,Width=275,Height=34,ForeColor=Color.FromArgb(226,222,211)};orbitCheck.CheckedChanged+=(s,e)=>{cfg.OrbitStars=orbitCheck.Checked;Changed();};side.Controls.Add(orbitCheck);
@@ -474,19 +509,17 @@ sealed class MainForm:Form {
   devourPanel.Controls.Add(devourCheck);
   devourPanel.Height=36;side.Controls.Add(devourPanel);
   var shortcutModes=ButtonFor("Behavior shortcuts",EditModeShortcuts);side.Controls.Add(shortcutModes);
-  devourCheck.CheckedChanged+=(s,e)=>{cfg.DevourEnabled=devourCheck.Checked;if(cfg.DevourEnabled&&desktopReady)EnsureDevour();UpdateDevourHotkey(true);Changed();};
-  var devourSpeed=Slider("Devour animation speed",50,200,cfg.DevourSpeed,v=>cfg.DevourSpeed=Config.NormalizeDevourSpeed(v),"%",false);((SmoothTrackBar)devourSpeed).PointerStep=25;
+  devourCheck.CheckedChanged+=(s,e)=>{cfg.DevourEnabled=devourCheck.Checked;UpdateDevourHotkey(true);Changed();};
+  var devourSpeed=Slider("Classic animation speed",50,200,cfg.DevourSpeed,v=>cfg.DevourSpeed=Config.NormalizeDevourSpeed(v),"%",false);((SmoothTrackBar)devourSpeed).PointerStep=25;
   devourSpeed.SmallChange=25;devourSpeed.LargeChange=25;devourSpeed.AccessibleName="Devour animation speed";
   devourSpeed.ValueChanged+=(s,e)=>{int normalized=Config.NormalizeDevourSpeed(devourSpeed.Value);if(devourSpeed.Value!=normalized)devourSpeed.Value=normalized;};
   var behaviorLabel=LabelFor("Devour behavior");side.Controls.Add(behaviorLabel);
-  var behavior=new DevourBehaviorGuide{Width=275};side.Controls.Add(behavior);
+  var behavior=new DevourBehaviorGuide(){Width=275};side.Controls.Add(behavior);
   int behaviorAt=side.Controls.GetChildIndex(sliderLabels[devourSpeed]);side.Controls.SetChildIndex(behaviorLabel,behaviorAt);side.Controls.SetChildIndex(behavior,behaviorAt+1);
-  var practicalDuration=Slider("Transition duration",1,12,cfg.DevourTransitionSeconds,v=>cfg.DevourTransitionSeconds=v," sec",false);
-  var idlePrivacy=new PremiumSwitch{Text="Automatic Privacy",Checked=cfg.DevourIdlePrivacy,Width=275,Height=36,Margin=new Padding(0,7,0,3)};side.Controls.Add(idlePrivacy);
-  var idleMinutes=Slider("Idle delay",1,120,cfg.DevourIdleMinutes,v=>cfg.DevourIdleMinutes=v," min",false);
-  void RefreshDevourMode(){shortcutModes.Enabled=true;devourSpeed.Enabled=cfg.DevourEnabled;practicalDuration.Enabled=cfg.DevourEnabled;idlePrivacy.Enabled=cfg.DevourEnabled;idleMinutes.Enabled=cfg.DevourEnabled&&cfg.DevourIdlePrivacy;}
-  idlePrivacy.CheckedChanged+=(s,e)=>{cfg.DevourIdlePrivacy=idlePrivacy.Checked;autoInputSeen=false;RefreshDevourMode();Changed(false);};
-  devourCheck.CheckedChanged+=(s,e)=>{if(!cfg.DevourEnabled){devourQueued=false;if(devour?.Busy==true)devour.End("Devour disabled.");var previous=devour;devour=null;previous?.Dispose();}RefreshDevourMode();};RefreshDevourMode();
+
+  var shutdownDuration=Slider("Shutdown absorption duration",4,15,cfg.ShutdownDevourSeconds,v=>cfg.ShutdownDevourSeconds=v," sec",false);
+  void RefreshDevourMode(){shortcutModes.Enabled=true;devourSpeed.Enabled=cfg.DevourEnabled;behavior.Enabled=true;shutdownDuration.Enabled=true;}
+  devourCheck.CheckedChanged+=(s,e)=>{if(!cfg.DevourEnabled){devourQueued=false;if(devour?.Busy==true&&devour.ActiveMode==DevourMode.Classic)devour.End("Classic Devour disabled.");if(!cfg.DevourModeBindings.ContainsKey(DevourMode.Shutdown)){var previous=devour;devour=null;previous?.Dispose();}}RefreshDevourMode();};RefreshDevourMode();
   var windowCloseCheck=new PremiumSwitch{Text="Black hole window closing",AccessibleName="Black hole window closing",Checked=cfg.WindowCloseEnabled,AutoSize=false,Width=275,Height=36,Margin=new Padding(0,7,0,3)};
   side.Controls.Add(windowCloseCheck);
   var windowCloseSpeed=Slider("Normal window speed",1,200,cfg.WindowCloseSpeed,v=>{cfg.WindowCloseSpeed=v;cfg.WindowCloseCurveVersion=1;},"%",false);
@@ -494,10 +527,10 @@ sealed class MainForm:Form {
   var maximizedCloseSpeed=Slider("Maximized Devour speed",35,200,Math.Clamp(cfg.MaximizedCloseSpeed,35,200),v=>cfg.MaximizedCloseSpeed=v,"%",false);
   maximizedCloseSpeed.Enabled=cfg.WindowCloseEnabled;
   bool windowCloseSync=false;
-  void ApplyWindowClose(bool requested,Bitmap[]? prepared=null){
-   if(windowCloseSync||windowClose==null){if(prepared!=null)foreach(var f in prepared)f.Dispose();return;}windowCloseSync=true;
+  void ApplyWindowClose(bool requested,CloseFrameStore? prepared=null){
+   if(windowCloseSync||windowClose==null){prepared?.Dispose();return;}windowCloseSync=true;
    try{
-    bool active=windowClose.SetEnabled(requested,prepared);
+    bool active=windowClose.SetEnabled(EffectsActive&&requested,prepared);if(!EffectsActive)active=requested;
     cfg.WindowCloseEnabled=active;windowCloseCheck.Checked=active;windowCloseCheck.Invalidate();
     windowCloseSpeed.Enabled=active;maximizedCloseSpeed.Enabled=active;
     if(requested&&!active)Report("Window closing animation could not start; check the activity log.");
@@ -511,16 +544,16 @@ sealed class MainForm:Form {
   bool integrationRefresh=false;
   binCheck.CheckedChanged+=(s,e)=>{if(integrationRefresh)return;
   if(binCheck.Checked&&!auditMode&&!Theme.Confirm(this,"Customize the Windows Recycle Bin?","Singularity will replace the Recycle Bin artwork and may temporarily hide its native desktop icon while the transparent widget is active. You can disable this at any time.")){integrationRefresh=true;binCheck.Checked=false;integrationRefresh=false;return;}
-  try{if(!auditMode)DesktopIntegration.SetRecycle(binCheck.Checked,cfg.RecycleArtworkSize,cfg.RecycleArtworkOffset,cfg.RecycleArtworkRotation);cfg.BlackHoleRecycleIcon=binCheck.Checked;if(!binCheck.Checked)recycleLayer.Hide();nextRecycleSync=0;Changed();Report(cfg.BlackHoleRecycleIcon?"Black-hole Recycle Bin icon enabled.":"Original Recycle Bin icon restored.");}catch(Exception ex){Report("Recycle Bin icon: "+ex.Message);integrationRefresh=true;binCheck.Checked=cfg.BlackHoleRecycleIcon;integrationRefresh=false;}};
+  try{if(!auditMode)DesktopIntegration.SetRecycle(EffectsActive&&binCheck.Checked,cfg.RecycleArtworkSize,cfg.RecycleArtworkOffset,cfg.RecycleArtworkRotation);cfg.BlackHoleRecycleIcon=binCheck.Checked;if(!binCheck.Checked)recycleLayer.Hide();nextRecycleSync=0;Changed();Report(cfg.BlackHoleRecycleIcon?"Black-hole Recycle Bin icon enabled.":"Original Recycle Bin icon restored.");}catch(Exception ex){Report("Recycle Bin icon: "+ex.Message);integrationRefresh=true;binCheck.Checked=cfg.BlackHoleRecycleIcon;integrationRefresh=false;}};
   startupCheck.CheckedChanged+=(s,e)=>{if(integrationRefresh)return;try{if(!auditMode){if(startupCheck.Checked&&MessageBox.Show(this,"Allow Singularity to run when you sign in to Windows?","Startup permission",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes){integrationRefresh=true;startupCheck.Checked=false;integrationRefresh=false;return;}DesktopIntegration.SetStartup(startupCheck.Checked);if(startupCheck.Checked&&!DesktopIntegration.StartupAllowed)DesktopIntegration.OpenStartupSettings();}cfg.StartAtSignIn=startupCheck.Checked;Changed();Report(cfg.StartAtSignIn?"Wallpaper startup enabled.":"Wallpaper startup disabled.");}catch(Exception ex){Report("Startup: "+ex.Message);integrationRefresh=true;startupCheck.Checked=cfg.StartAtSignIn;integrationRefresh=false;}};
   side.Controls.Add(binCheck);
   var binTimer=new System.Windows.Forms.Timer{Interval=120};
-  var binSize=Slider("Recycle Bin icon size",0,150,cfg.RecycleArtworkSize,v=>{cfg.RecycleArtworkSize=v;nextRecycleSync=0;if(v<=50)recycleLayer.Hide();if(cfg.BlackHoleRecycleIcon&&!auditMode&&!binTimer.Enabled)binTimer.Start();},"%");
-  void ScheduleBin(){nextRecycleSync=0;if(cfg.BlackHoleRecycleIcon&&!auditMode&&!binTimer.Enabled)binTimer.Start();}
+  var binSize=Slider("Recycle Bin icon size",0,150,cfg.RecycleArtworkSize,v=>{cfg.RecycleArtworkSize=v;nextRecycleSync=0;if(v<=50)recycleLayer.Hide();if(EffectsActive&&cfg.BlackHoleRecycleIcon&&!auditMode&&!binTimer.Enabled)binTimer.Start();},"%");
+  void ScheduleBin(){nextRecycleSync=0;if(EffectsActive&&cfg.BlackHoleRecycleIcon&&!auditMode&&!binTimer.Enabled)binTimer.Start();}
   var binOffset=Slider("Logo horizontal offset",-100,100,cfg.RecycleArtworkOffset,v=>{cfg.RecycleArtworkOffset=v;ScheduleBin();},"%");
   var binRotation=Slider("Logo rotation",0,360,cfg.RecycleArtworkRotation,v=>{cfg.RecycleArtworkRotation=v;ScheduleBin();},"°");
   side.Controls.Add(new Label{Text="0% = centered. Rotated and shifted artwork stays inside its slot.",AutoSize=false,Width=275,Height=40,ForeColor=Theme.Muted,Font=new Font("Segoe UI",9)});binOffset.Enabled=binRotation.Enabled=binCheck.Checked;binCheck.CheckedChanged+=(s,e)=>binOffset.Enabled=binRotation.Enabled=binCheck.Checked;
-  binTimer.Tick+=(s,e)=>{binTimer.Stop();if(cfg.BlackHoleRecycleIcon)try{if(cfg.RecycleArtworkSize>50&&sliderDragging){binTimer.Start();return;}DesktopIntegration.SetRecycle(true,cfg.RecycleArtworkSize,cfg.RecycleArtworkOffset,cfg.RecycleArtworkRotation);}catch(Exception ex){Report("Recycle Bin artwork: "+ex.Message);}};Disposed+=(s,e)=>binTimer.Dispose();
+  cancelBinTimer=binTimer.Stop;binTimer.Tick+=(s,e)=>{binTimer.Stop();if(EffectsActive&&cfg.BlackHoleRecycleIcon)try{if(cfg.RecycleArtworkSize>50&&sliderDragging){binTimer.Start();return;}DesktopIntegration.SetRecycle(true,cfg.RecycleArtworkSize,cfg.RecycleArtworkOffset,cfg.RecycleArtworkRotation);}catch(Exception ex){Report("Recycle Bin artwork: "+ex.Message);}};Disposed+=(s,e)=>binTimer.Dispose();
   binSize.Enabled=binCheck.Checked;binCheck.CheckedChanged+=(s,e)=>binSize.Enabled=binCheck.Checked;
   var binHelp=new Label{Text="0% minimum · 50% normal · 150% maximum",AutoSize=false,Width=275,Height=22,ForeColor=Color.FromArgb(172,177,186),Font=new Font("Segoe UI",8.5f),Margin=new Padding(0,0,0,6)};side.Controls.Add(binHelp);binHelp.AccessibleDescription="Above 50 percent, an independent transparent desktop widget uses the Windows Recycle Bin operations.";
   side.Controls.Add(ButtonFor("Performance & Graphics…",()=>openStudio?.Invoke(1)));side.Controls.Add(ButtonFor("Display profiles…",()=>openStudio?.Invoke(2)));side.Controls.Add(ButtonFor("Presets…",()=>openStudio?.Invoke(3)));side.Controls.Add(startupCheck);
@@ -530,7 +563,7 @@ sealed class MainForm:Form {
   side.Controls.Add(ButtonFor("Open Windows Startup Apps",()=>DesktopIntegration.OpenStartupSettings()));
   var permissionTimer=new System.Windows.Forms.Timer{Interval=2000};permissionTimer.Tick+=(s,e)=>{if(Visible)RefreshStartupStatus();};if(!auditMode)permissionTimer.Start();Disposed+=(s,e)=>permissionTimer.Dispose();
   activation=ButtonFor("Activate",()=>{if(wallpaper==null)ActivateWallpaper();else StopWallpaper();});side.Controls.Add(activation);
-  var resetDefaults=ButtonFor("Reset to defaults",()=>{if(devour?.Busy==true||captures.Count!=0||Surfaces().Any(w=>w.View.Playing)){Report("Finish the active interaction before resetting.");return;}if(!auditMode&&!Theme.Confirm(this,"Reset all settings?","All appearance, audio, capture, graphics, startup and Recycle Bin settings will return to their defaults. Exported presets will be kept."))return;if(devour?.Busy==true||captures.Count!=0||Surfaces().Any(w=>w.View.Playing)){Report("Finish the active interaction before resetting.");return;}rebindingDefaults=true;integrationRefresh=true;try{binTimer.Stop();dot.Stop();if(!auditMode)DesktopIntegration.SetStartup(false);cfg.RestoreDefaults();if(!cfg.BlackHoleRecycleIcon)recycleLayer.Hide();if(!auditMode){try{DesktopIntegration.SetRecycle(cfg.BlackHoleRecycleIcon,cfg.RecycleArtworkSize,cfg.RecycleArtworkOffset,cfg.RecycleArtworkRotation);}catch(Exception ex){Report("Recycle Bin reset: "+ex.Message);}}nextRecycleSync=0;binCheck.Checked=cfg.BlackHoleRecycleIcon;binSize.Value=cfg.RecycleArtworkSize;binOffset.Value=cfg.RecycleArtworkOffset;binRotation.Value=cfg.RecycleArtworkRotation;startupCheck.Checked=cfg.StartAtSignIn;ClearModeHotkeys();RefreshStartupStatus();orbitCheck.Checked=cfg.OrbitStars;topSpeedBar.Value=cfg.TopSpeed;edgeSpeedBar.Value=cfg.EdgeSpeed;topStarSpeedBar.Value=cfg.TopStarSpeed;edgeStarSpeedBar.Value=cfg.EdgeStarSpeed;style.SelectedIndex=0;zoomBar.Value=cfg.Zoom;rotationBar.Value=cfg.Rotation;starsBar.Value=cfg.Stars;realisticCheck.Checked=cfg.RealisticSpace;debrisCheck.Checked=cfg.SpaceDebris;effectColor.SelectedIndex=cfg.WhiteEffect?0:1;devourCheck.Checked=cfg.DevourEnabled;devourSpeed.Value=cfg.DevourSpeed;practicalDuration.Value=cfg.DevourTransitionSeconds;idlePrivacy.Checked=cfg.DevourIdlePrivacy;idleMinutes.Value=cfg.DevourIdleMinutes;RefreshDevourMode();UpdateModeHotkeys(true);blastChoice.SelectedIndex=cfg.DevourBlast==2?1:0;windowCloseCheck.Checked=cfg.WindowCloseEnabled;windowCloseSpeed.Value=cfg.WindowCloseSpeed;maximizedCloseSpeed.Value=Math.Clamp(cfg.MaximizedCloseSpeed,35,200);windowSoundCheck.Checked=cfg.WindowCloseSoundEnabled;windowSoundVolume.Value=cfg.WindowCloseSoundVolume;soundCheck.Checked=cfg.SoundEnabled;soundVolume.Value=cfg.SoundVolume;iconSoundCheck.Checked=cfg.IconSoundEnabled;iconSoundVolume.Value=cfg.IconSoundVolume;UpdateVibration();UpdateViewControls();UpdateDock();mode.SelectedIndex=(int)cfg.Mode;armed.Checked=cfg.CaptureEnabled;cfg.Align();RefreshRadius();devour?.ConfigureAudio(cfg);if(wallpaper!=null)ReconcileDisplays(true);cfg.Save();}finally{integrationRefresh=false;rebindingDefaults=false;}Changed();Report("All application settings restored to defaults. Exported preset files retained.");});side.Controls.Add(resetDefaults);
+  var resetDefaults=ButtonFor("Reset to defaults",()=>{if(devour?.Busy==true||captures.Count!=0||Surfaces().Any(w=>w.View.Playing)){Report("Finish the active interaction before resetting.");return;}if(!auditMode&&!Theme.Confirm(this,"Reset all settings?","All appearance, audio, capture, graphics, startup and Recycle Bin settings will return to their defaults. Exported presets will be kept."))return;if(devour?.Busy==true||captures.Count!=0||Surfaces().Any(w=>w.View.Playing)){Report("Finish the active interaction before resetting.");return;}rebindingDefaults=true;integrationRefresh=true;try{binTimer.Stop();dot.Stop();if(!auditMode)DesktopIntegration.SetStartup(false);cfg.RestoreDefaults();if(!cfg.BlackHoleRecycleIcon)recycleLayer.Hide();if(!auditMode){try{DesktopIntegration.SetRecycle(EffectsActive&&cfg.BlackHoleRecycleIcon,cfg.RecycleArtworkSize,cfg.RecycleArtworkOffset,cfg.RecycleArtworkRotation);}catch(Exception ex){Report("Recycle Bin reset: "+ex.Message);}}nextRecycleSync=0;binCheck.Checked=cfg.BlackHoleRecycleIcon;binSize.Value=cfg.RecycleArtworkSize;binOffset.Value=cfg.RecycleArtworkOffset;binRotation.Value=cfg.RecycleArtworkRotation;startupCheck.Checked=cfg.StartAtSignIn;ClearModeHotkeys();RefreshStartupStatus();orbitCheck.Checked=cfg.OrbitStars;topSpeedBar.Value=cfg.TopSpeed;edgeSpeedBar.Value=cfg.EdgeSpeed;topStarSpeedBar.Value=cfg.TopStarSpeed;edgeStarSpeedBar.Value=cfg.EdgeStarSpeed;style.SelectedIndex=0;zoomBar.Value=cfg.Zoom;rotationBar.Value=cfg.Rotation;starsBar.Value=cfg.Stars;realisticCheck.Checked=cfg.RealisticSpace;debrisCheck.Checked=cfg.SpaceDebris;effectColor.SelectedIndex=cfg.WhiteEffect?0:1;devourCheck.Checked=cfg.DevourEnabled;devourSpeed.Value=cfg.DevourSpeed;shutdownDuration.Value=cfg.ShutdownDevourSeconds;RefreshDevourMode();UpdateModeHotkeys(true);blastChoice.SelectedIndex=cfg.DevourBlast==2?1:0;windowCloseCheck.Checked=cfg.WindowCloseEnabled;windowCloseSpeed.Value=cfg.WindowCloseSpeed;maximizedCloseSpeed.Value=Math.Clamp(cfg.MaximizedCloseSpeed,35,200);windowSoundCheck.Checked=cfg.WindowCloseSoundEnabled;windowSoundVolume.Value=cfg.WindowCloseSoundVolume;soundCheck.Checked=cfg.SoundEnabled;soundVolume.Value=cfg.SoundVolume;iconSoundCheck.Checked=cfg.IconSoundEnabled;iconSoundVolume.Value=cfg.IconSoundVolume;UpdateVibration();UpdateViewControls();UpdateDock();mode.SelectedIndex=(int)cfg.Mode;armed.Checked=cfg.CaptureEnabled;cfg.Align();RefreshRadius();devour?.ConfigureAudio(cfg);if(wallpaper!=null)ReconcileDisplays(true);cfg.Save();}finally{integrationRefresh=false;rebindingDefaults=false;}Changed();Report("All application settings restored to defaults. Exported preset files retained.");});side.Controls.Add(resetDefaults);
      refreshPrimaryControls=()=>{
     var prior=rebindingDefaults;rebindingDefaults=true;try{RefreshAppearanceControls();topSpeedBar.Value=cfg.TopSpeed;edgeSpeedBar.Value=cfg.EdgeSpeed;topStarSpeedBar.Value=cfg.TopStarSpeed;edgeStarSpeedBar.Value=cfg.EdgeStarSpeed;effectColor.SelectedIndex=cfg.WhiteEffect?0:1;UpdateVibration();mode.SelectedIndex=(int)cfg.Mode;armed.Checked=cfg.CaptureEnabled;RefreshRadius();}finally{rebindingDefaults=prior;}
    };
@@ -588,46 +621,60 @@ sealed class MainForm:Form {
    var footer=new Panel{Dock=DockStyle.Fill,Margin=Padding.Empty,Padding=new Padding(14,5,30,10),BackColor=Theme.Surface};
    activation.Dock=DockStyle.Fill;activation.Margin=Padding.Empty;activation.Height=42;activation.Name="WallpaperActivation";
    resetDefaults.AccessibleDescription="Confirm before restoring all application settings";
-   footer.Controls.Add(activation);layout.Controls.Add(footer,0,2);
+   var buttons=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty,Padding=Padding.Empty};
+   buttons.RowStyles.Add(new RowStyle(SizeType.Percent,50));buttons.RowStyles.Add(new RowStyle(SizeType.Percent,50));
+   var updateButton=new DarkButton{Text="Check for updates",Name="CheckForUpdates",Dock=DockStyle.Fill,Margin=new Padding(0,0,0,6),AccessibleName="Check for updates"};
+   updater=new UpdateController(updateButton,Report,()=>!closing&&!updating&&studioWindow==null&&this.devour?.Busy!=true&&captures.Count==0&&!radiusHandle.Moving&&!sliderDragging&&Surfaces().All(w=>!w.View.Playing),auditMode);
+   buttons.Controls.Add(updateButton,0,0);buttons.Controls.Add(activation,0,1);footer.Controls.Add(buttons);layout.Controls.Add(footer,0,2);
   }
-  Theme.Apply(this);HandleCreated+=(s,e)=>Theme.RoundWindow(this);if(IsHandleCreated)Theme.RoundWindow(this);recycleLayer.Capture=CaptureRecycleWidget;windowClose=new WindowCloseAnimation(()=>desktopReady&&!closing&&!updating&&!recordingShortcut&&devour?.Busy!=true&&!devourQueued,()=>cfg.WindowCloseSpeed,Report,()=>cfg.MaximizedCloseSpeed,b=>Native.DesktopForeground()&&Surfaces().Any(w=>w.Bounds==b&&w.Ready&&w.Config.HoleEnabled),()=>cfg.DevourSpeed);windowClose.ConfigureAudio(cfg.WindowCloseSoundEnabled,cfg.WindowCloseSoundVolume);
+  Theme.Apply(this);HandleCreated+=(s,e)=>Theme.RoundWindow(this);if(IsHandleCreated)Theme.RoundWindow(this);recycleLayer.Capture=CaptureRecycleWidget;windowClose=new WindowCloseAnimation(()=>EffectsActive&&desktopReady&&!recordingShortcut&&devour?.Busy!=true&&!devourQueued,()=>cfg.WindowCloseSpeed,Report,()=>cfg.MaximizedCloseSpeed,b=>Native.DesktopForeground()&&Surfaces().Any(w=>w.Bounds==b&&w.Ready&&w.Config.HoleEnabled),()=>cfg.DevourSpeed);windowClose.ConfigureAudio(cfg.WindowCloseSoundEnabled,cfg.WindowCloseSoundVolume);
   var trayIcon=SystemIcons.Application;var ico=Path.Combine(AppContext.BaseDirectory,"WebWallpaper","app.ico");if(File.Exists(ico))trayIcon=new Icon(ico);
-  Icon=trayIcon;tray=new NotifyIcon{Icon=trayIcon,Visible=!auditMode,Text="Singularity Interactive Desktop"};var menu=new ContextMenuStrip();menu.Items.Add("Settings",null,(s,e)=>ToggleSettings());menu.Items.Add("Activate / deactivate wallpaper",null,(s,e)=>{try{if(wallpaper==null)ActivateWallpaper();else StopWallpaper();}catch(Exception ex){Report(ex.Message);}});menu.Items.Add("Exit",null,(s,e)=>Close());tray.ContextMenuStrip=menu;tray.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)ToggleSettings();};
-  save.Tick+=(s,e)=>{save.Stop();try{cfg.Save();}catch(Exception ex){Report(ex.Message);}};
-  poll.Tick+=(s,e)=>{try{if(Program.UpdateSignal.WaitOne(0)){RequestUpdateShutdown();return;}if(updating||closing)return;if(!desktopReady){UpdateDevourHotkey();return;}if(parkedWallpaper!=null&&Environment.TickCount64>=parkedUntil){parkedWallpaper.Dispose();parkedWallpaper=null;}UpdateOverlay();dot.Follow();FlushSettings();UpdateDevourHotkey();if(studioWindow==null&&!recycleLayer.Dragging)TrackDrag();else{mouseTrace.Drain(out _);Reset();wasDown=false;ServiceDevourRequest();}UpdateDisplayPolicies();ServiceIdlePrivacy();if(Environment.TickCount64>=nextRecycleSync){nextRecycleSync=Environment.TickCount64+300;try{if(cfg.BlackHoleRecycleIcon&&cfg.RecycleArtworkSize>50&&(wallpaper==null||studioWindow!=null||recycleLayer.Dragging)&&watch.Elapsed.TotalSeconds>=nextSnapshot){nextSnapshot=watch.Elapsed.TotalSeconds+.65;RefreshIconPositions();}recycleLayer.Sync(cfg,iconPositions,devour?.Busy!=true&&!devourQueued);}catch(Exception ex){recycleLayer.Hide();Report("Recycle artwork layer: "+ex.Message);nextRecycleSync=Environment.TickCount64+3000;}}}catch(Exception ex){Reset();Report("Input processing: "+ex.Message);}};if(!auditMode)poll.Start();
+  Icon=trayIcon;tray=new NotifyIcon{Icon=trayIcon,Visible=!auditMode,Text="Singularity Interactive Desktop"};var menu=new ContextMenuStrip();menu.Items.Add("Settings",null,(s,e)=>ToggleSettings());menu.Items.Add("Activate / deactivate Singularity",null,(s,e)=>{try{if(wallpaper==null)ActivateWallpaper();else StopWallpaper();}catch(Exception ex){Report(ex.Message);}});menu.Items.Add("Exit",null,(s,e)=>Close());tray.ContextMenuStrip=menu;tray.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)ToggleSettings();};
+  save.Tick+=(s,e)=>{save.Stop();try{cfg.Save();save.Interval=300;}catch(Exception ex){Report("Settings save failed; retrying: "+ex.Message);save.Interval=2000;if(!closing&&!updating)save.Start();}};
+  poll.Tick+=(s,e)=>{try{if(Program.UpdateSignal.WaitOne(0)){RequestUpdateShutdown();return;}if(updating||closing)return;if(!desktopReady){UpdateDevourHotkey();return;}if(!EffectsActive){mouseTrace.Drain(out _);RetryPendingRecovery(Environment.TickCount64);if(Environment.TickCount64>=nextRecycleSync){nextRecycleSync=Environment.TickCount64+2000;try{DesktopIntegration.SetRecycle(false);}catch(Exception ex){Report("Recycle restoration retry: "+ex.Message);}}return;}TrimIdleDevour();UpdateOverlay();dot.Follow();FlushSettings();UpdateDevourHotkey();if(studioWindow==null&&!recycleLayer.Dragging)TrackDrag();else{mouseTrace.Drain(out _);Reset();wasDown=false;ServiceDevourRequest();}UpdateDisplayPolicies();if(Environment.TickCount64>=nextRecycleSync){nextRecycleSync=Environment.TickCount64+300;try{if(cfg.BlackHoleRecycleIcon&&cfg.RecycleArtworkSize>50&&(studioWindow!=null||recycleLayer.Dragging)&&watch.Elapsed.TotalSeconds>=nextSnapshot){nextSnapshot=watch.Elapsed.TotalSeconds+.65;RefreshIconPositions();}recycleLayer.Sync(cfg,iconPositions,EffectsActive&&devour?.Busy!=true&&!devourQueued);}catch(Exception ex){recycleLayer.Hide();Report("Recycle artwork layer: "+ex.Message);nextRecycleSync=Environment.TickCount64+3000;}}}catch(Exception ex){Reset();Report("Input processing: "+ex.Message);}};if(!auditMode)poll.Start();
   VisibleChanged+=(s,e)=>{if(!Visible)dot.Stop();Changed();UpdateOverlay();};
   Shown+=async(s,e)=>{if(auditMode)return;if(startupMode)Hide();try{
-   var boot=Stopwatch.StartNew();
-   // Decode immutable frame tiles on a worker instead of blocking the message pump.
-   var closeWarmup=cfg.WindowCloseEnabled?Task.Run(ClothOverlay.LoadHoleFrames):null;
-   // Start the two browser environments before shell icon enumeration and atlas decoding.
-   // Keep the Windows native wallpaper visible until the renderer has a drawable frame.
+   var boot=Stopwatch.StartNew();Report("Startup: main settings constructed; launching wallpaper first.");
    ActivateWallpaper(deferDesktop:true);UpdateDevourHotkey(true);
-   EnsureDevour();
-   if(closeWarmup==null)ApplyWindowClose(false);
-   else _=FinishCloseWarmup();
-   async Task FinishCloseWarmup(){
-    Bitmap[]? frames=null;
-    try{frames=await closeWarmup!;if(closing||updating||!cfg.WindowCloseEnabled){foreach(var f in frames)f.Dispose();return;}ApplyWindowClose(true,frames);}
-    catch(Exception ex){Report("Window close warmup: "+ex.Message);if(!closing&&!updating&&cfg.WindowCloseEnabled)ApplyWindowClose(true);}
-   }
    bool waitingLogged=false;
    while(Native.ListView()==IntPtr.Zero&&!closing&&!updating){
     if(!waitingLogged&&boot.Elapsed.TotalSeconds>10){Report("Startup waiting for Explorer; native wallpaper retained.");waitingLogged=true;}
     await Task.Delay(waitingLogged?250:50);
    }
    if(closing||updating)return;
-   try{Recover();}catch(Exception ex){Report("Recovery pending: "+ex.Message);}
+   try{Recover();RecycleVisibilityLease.RestoreStale();}catch(Exception ex){Report("Recovery pending: "+ex.Message);}
    try{RefreshIconPositions();}catch(Exception ex){Report("Desktop icon snapshot: "+ex.Message);}
    desktopReady=true;nextSnapshot=0;
    ReconcileDisplays(true);UpdateOverlay();
    Report("Startup desktop integration ready ("+boot.ElapsedMilliseconds+" ms since initialization).");
    Report(mouseTrace.Ready?"Desktop mouse trace ready.":"Mouse trace starting; polling fallback available.");
-   try{DesktopIntegration.SetRecycle(cfg.BlackHoleRecycleIcon,cfg.RecycleArtworkSize,cfg.RecycleArtworkOffset,cfg.RecycleArtworkRotation);}catch(Exception ex){Report("Recycle Bin icon: "+ex.Message);}
-  }catch(Exception ex){Report("Startup initialization: "+ex.Message);}};
+
+  }catch(Exception ex){Report("Startup initialization: "+ex.Message);}finally{_=FinishStartupServices();}};
 
  }
- void EnsureDevour(){if(auditMode||closing||updating||!cfg.DevourEnabled||devour!=null)return;devour=new(Report,DevourChanged);devour.ConfigureAudio(cfg);_=devour.InitializeAsync();}
+ async Task FinishStartupServices(){
+  while(EffectsActive&&wallpaper?.Ready!=true)await Task.Delay(100);
+  if(closing||updating)return;updater.Start();
+  if(cfg.StartAtSignIn&&DesktopIntegration.StartupAllowed)try{DesktopIntegration.SyncStartupTask(true);}catch(Exception ex){Program.LogUnhandled("Startup fallback migration",ex);}
+ }
+ async Task StartActiveFeatures(int generation){
+  try{
+   while(EffectsActive&&generation==activationGeneration&&!desktopReady)await Task.Delay(50);
+   if(!EffectsActive||generation!=activationGeneration)return;
+   Report("Activation: Explorer ready; applying Recycle Bin preference.");
+   try{DesktopIntegration.SetRecycle(cfg.BlackHoleRecycleIcon,cfg.RecycleArtworkSize,cfg.RecycleArtworkOffset,cfg.RecycleArtworkRotation);nextRecycleSync=0;}catch(Exception ex){Report("Recycle Bin activation: "+ex.Message);}
+   while(EffectsActive&&generation==activationGeneration&&wallpaper?.Ready!=true)await Task.Delay(50);if(!EffectsActive||generation!=activationGeneration)return;Report("Activation: live wallpaper ready; enabling remaining effects.");UpdateDevourHotkey(true);
+   if(!cfg.WindowCloseEnabled)return;
+   var frames=await Task.Run(ClothOverlay.LoadHoleFrames);
+   if(!EffectsActive||generation!=activationGeneration||!cfg.WindowCloseEnabled){frames.Dispose();return;}
+   if(windowClose?.SetEnabled(true,frames)==true)Report("Black hole window closing enabled.");else Report("Window closing animation unavailable; preference retained.");
+  }catch(Exception ex){Report("Active feature initialization: "+ex.Message);}
+ }
+ void EnsureDevour(){if(auditMode||!EffectsActive||(!cfg.DevourEnabled&&!cfg.DevourModeBindings.ContainsKey(DevourMode.Shutdown))||devour!=null)return;devourLastUsed=Environment.TickCount64;devour=new(Report,DevourChanged);devour.ConfigureAudio(cfg);_=devour.InitializeAsync();}
+ void TrimIdleDevour(){
+  if(devour==null||devour.Busy||devourQueued||Environment.TickCount64-devourLastUsed<30000)return;
+  var unused=devour;devour=null;unused.Dispose();Report("Idle Devour renderer and audio released.");
+ }
  void ToggleSettings(){if(Visible)Hide();else{collapseSettings?.Invoke();Show();Activate();UpdateOverlay();}}
  void RefreshLog(){try{logBox.Text=File.ReadAllText(log);logBox.SelectionStart=logBox.TextLength;logBox.ScrollToCaret();}catch{}}
  long nextLogSizeCheck;
@@ -643,11 +690,17 @@ sealed class MainForm:Form {
  void Changed(bool affectsWallpaper=true){if(closing||rebindingDefaults)return;
   if(!studioApplying&&studioWindow!=null&&studioRuntime!=null&&cfg.PreviewBaseline!=null){
    var actual=cfg.Snapshot();ProfileMerge.CopyChanges(studioRuntime,actual,cfg.PreviewBaseline);studioWindow.MergeSidebar(studioRuntime,actual);studioRuntime=actual;
-  }save.Stop();save.Start();if(affectsWallpaper&&wallpaper!=null){settingsDirty=true;if(!sliderDragging)FlushSettings();}}
+  }if(!save.Enabled)save.Start();if(affectsWallpaper&&wallpaper!=null){settingsDirty=true;if(!sliderDragging)FlushSettings();}}
  void FlushSettings(){if(settingsDirty){settingsDirty=false;if(wallpaper!=null){wallpaper.View.SettingsOpen=overlayVisible;UpdateRing();wallpaper.Publish();}}if(secondaryAudioDirty){secondaryAudioDirty=false;foreach(var w in secondary.Values)if(!w.Disposed)w.Publish();}}
- void UpdateRing(){if(wallpaper==null||!overlayVisible)return;var c=wallpaper.View.Center;overlay.UpdateRing(c,wallpaper.View.Radius);dot.Place(Global(c));}
- void UpdateOverlay(){bool visible=devour?.Busy!=true&&wallpaper!=null&&cfg.HoleEnabled&&Visible&&(Native.DesktopForeground()||Native.GetForegroundWindow()==Handle||Native.GetForegroundWindow()==dot.Handle||dot.Moving);
-  if(visible==overlayVisible)return;overlayVisible=visible;if(wallpaper!=null){wallpaper.View.SettingsOpen=visible;settingsDirty=true;}if(visible){UpdateRing();overlay.Show();dot.Show();dot.BringToFront();}else{overlay.Hide();dot.Stop();dot.Hide();}}
+ void ResizeRadius(int value,bool finished){
+  if(wallpaper==null||closing||updating)return;
+  lastSliderChange=watch.Elapsed.TotalSeconds;nextClearance=lastSliderChange+.22;
+  if(cfg.Radius!=value){cfg.Radius=value;refreshRadiusControl?.Invoke();Changed();}
+  if(finished)try{cfg.Save();}catch(Exception ex){Report("Radius save failed: "+ex.Message);if(!save.Enabled)save.Start();}
+ }
+ void UpdateRing(){if(wallpaper==null||!overlayVisible)return;var c=wallpaper.View.Center;overlay.UpdateRing(c,wallpaper.View.Radius);dot.Place(Global(c));radiusHandle.Place(Global(c),wallpaper.View.Radius,Screen.FromRectangle(screen).WorkingArea);}
+ void UpdateOverlay(){bool visible=devour?.Busy!=true&&wallpaper!=null&&cfg.HoleEnabled&&Visible&&(Native.DesktopForeground()||Native.GetForegroundWindow()==Handle||Native.GetForegroundWindow()==dot.Handle||Native.GetForegroundWindow()==radiusHandle.Handle||dot.Moving||radiusHandle.Moving);
+  if(visible==overlayVisible)return;overlayVisible=visible;if(wallpaper!=null){wallpaper.View.SettingsOpen=visible;settingsDirty=true;}if(visible){UpdateRing();overlay.Show();dot.Show();dot.BringToFront();radiusHandle.Show();radiusHandle.BringToFront();}else{overlay.Hide();dot.Stop();dot.Hide();radiusHandle.Stop();radiusHandle.Hide();}}
  void OnGraphicsRecovery(Wallpaper w,string why,bool balanced){
   if(closing||updating||w.Disposed)return;
   var previousRenderer=w.Config.Renderer;var previousQuality=w.Config.Quality;var previousAdapter=w.Config.GpuAdapter;
@@ -669,7 +722,7 @@ sealed class MainForm:Form {
   if(wallpaper==null||captures.Any(c=>!c.RecoverOnly)||Surfaces().Any(w=>w.View.Playing||w.View.Hold)||devour?.Busy==true||wasDown)return;
   var primary=Screen.PrimaryScreen!;var all=Screen.AllScreens;bool primaryChanged=cfg.BindPrimary(primary.DeviceName);if(primaryChanged){refreshPrimaryControls?.Invoke();cfg.Save();}var topology=string.Join(";",all.OrderBy(x=>x.DeviceName).Select(x=>$"{x.DeviceName}:{x.Bounds}:{x.Primary}"));bool changedTopology=topology!=lastTopology;lastTopology=topology;
   if(wallpaper.Device!=primary.DeviceName||wallpaper.Bounds!=primary.Bounds||wallpaper.WorkingArea!=primary.WorkingArea||wallpaper.AdapterKey!=cfg.GpuAdapter||(changedTopology&&wallpaper.ResolvedAdapter!=GraphicsAdapters.Resolve(cfg.GpuAdapter,primary.DeviceName))){
-   wallpaper.Dispose();screen=primary.Bounds;overlay.Hide();overlay.Dispose();overlay=new(screen);overlayVisible=false;dot.Hide();dot.Stop();updateDock?.Invoke();wallpaper=new(cfg,primary,true,Report,OnArrival,OnGraphicsRecovery,()=>cfg.PreviewBaseline==null);Report("Primary display geometry synchronized.");
+   wallpaper.Dispose();screen=primary.Bounds;overlay.Hide();overlay.Dispose();overlay=new(screen);overlayVisible=false;dot.Hide();dot.Stop();radiusHandle.Stop();radiusHandle.Hide();updateDock?.Invoke();wallpaper=new(cfg,primary,true,Report,OnArrival,OnGraphicsRecovery,()=>cfg.PreviewBaseline==null);Report("Primary display geometry synchronized.");
   }
   var enabled=all.Where(x=>!x.Primary&&cfg.DisplayProfiles.TryGetValue(x.DeviceName,out var p)&&p.Enabled).ToDictionary(x=>x.DeviceName,StringComparer.OrdinalIgnoreCase);
   foreach(var key in secondary.Keys.ToArray()){
@@ -697,7 +750,7 @@ sealed class MainForm:Form {
    var timing=w.View.Timing(id);w.Publish();var started=Environment.TickCount64;var timer=new System.Windows.Forms.Timer{Interval=50};bool landed=false;
    timer.Tick+=(s,e)=>{try{
     var elapsed=(Environment.TickCount64-started)/1000.0;
-    if(closing||w.Disposed||!w.View.Playing){timer.Dispose();done(origin);return;}
+    if(!EffectsActive||w.Disposed||!w.View.Playing){timer.Dispose();done(origin);return;}
     if(!landed&&elapsed>=timing.Arrival){landed=true;w.View.Land(id,w.Local(destination));w.Publish();}
     if(elapsed>=timing.Duration){timer.Dispose();w.View.Complete(id);w.Publish();done(destination);}
    }catch(Exception ex){timer.Dispose();w.View.Complete(id);done(origin);Report("Recycle widget capture: "+ex.Message);}};
@@ -710,8 +763,8 @@ sealed class MainForm:Form {
   if(now>=nextPerformance){nextPerformance=now+500;foreach(var w in Surfaces())w.UpdateBudget(w==gestureWallpaper&&wasDown,devour?.Busy==true);}
   if(now>=nextGravity){nextGravity=now+50;var p=Cursor.Position;foreach(var w in Surfaces()){double strength=0;if(((w==gestureWallpaper&&startedOnDesktop&&originHit&&wasDown&&!gestureConsumed&&!cancelled)||(recycleLayer.Dragging&&w.Bounds.Contains(p)&&w.Config.CaptureEnabled))&&devour?.Busy!=true){var c=w.Global(w.View.Center);var d=Math.Sqrt(Math.Pow(p.X-c.X,2)+Math.Pow(p.Y-c.Y,2));strength=Math.Clamp(1-d/(Math.Max(w.View.Radius,w.Bounds.Width*w.Config.Size/100*.30)*2.5),0,1);}w.SetGravity(p,strength);}}
  }
- void ActivateWallpaper(bool deferDesktop=false){if(wallpaper!=null)return;var p=Screen.PrimaryScreen!;if(cfg.BindPrimary(p.DeviceName)){refreshPrimaryControls?.Invoke();cfg.Save();}if(screen!=p.Bounds){screen=p.Bounds;overlay.Hide();overlay.Dispose();overlay=new(screen);overlayVisible=false;dot.Hide();dot.Stop();updateDock?.Invoke();}if(parkedWallpaper!=null&&parkedWallpaper.Bounds==p.Bounds&&parkedWallpaper.Device==p.DeviceName&&parkedWallpaper.AdapterKey==cfg.GpuAdapter&&parkedWallpaper.Ready){wallpaper=parkedWallpaper;parkedWallpaper=null;wallpaper.Resume();}else{parkedWallpaper?.Dispose();parkedWallpaper=null;wallpaper=new(cfg,p,true,Report,OnArrival,OnGraphicsRecovery,()=>cfg.PreviewBaseline==null);}if(!deferDesktop){RefreshIconPositions();ReconcileDisplays(true);}wallpaper.View.SettingsOpen=overlayVisible;wallpaper.Publish();activation.Text="Deactivate";UpdateOverlay();Report("Wallpaper active. "+cfg.Mode+" mode.");}
- void StopWallpaper(){if(closing||updating)recycleLayer.Hide();devourQueued=false;devour?.DismissRockDepth();if(devour?.Busy==true)devour.End();AbortCapture();overlay.Hide();dot.Hide();dot.Stop();overlayVisible=false;var hadWallpaper=wallpaper!=null;foreach(var w in secondary.Values)w.Dispose();secondary.Clear();if(wallpaper!=null&&!closing&&!updating&&wallpaper.Ready){parkedWallpaper?.Dispose();parkedWallpaper=wallpaper;parkedUntil=Environment.TickCount64+30000;parkedWallpaper.Park();}else wallpaper?.Dispose();wallpaper=null;if(closing||updating){parkedWallpaper?.Dispose();parkedWallpaper=null;}if(hadWallpaper&&!auditMode&&!preserveFallback)try{DesktopIntegration.RestoreFallback();}catch(Exception ex){Report("Restore original wallpaper: "+ex.Message);}activation.Text="Activate";Report("Wallpaper deactivated.");}
+ void ActivateWallpaper(bool deferDesktop=false){if(wallpaper!=null||closing||updating)return;deactivating=false;int generation=++activationGeneration;var p=Screen.PrimaryScreen!;if(cfg.BindPrimary(p.DeviceName)){refreshPrimaryControls?.Invoke();cfg.Save();}if(screen!=p.Bounds){screen=p.Bounds;overlay.Hide();overlay.Dispose();overlay=new(screen);overlayVisible=false;dot.Hide();dot.Stop();radiusHandle.Stop();radiusHandle.Hide();updateDock?.Invoke();}wallpaper=new(cfg,p,true,Report,OnArrival,OnGraphicsRecovery,()=>cfg.PreviewBaseline==null);if(!deferDesktop){RefreshIconPositions();ReconcileDisplays(true);}wallpaper.View.SettingsOpen=overlayVisible;wallpaper.Publish();activation.Text="Deactivate";UpdateOverlay();Report("Wallpaper active. "+cfg.Mode+" mode.");if(!auditMode){mouseTrace.SetActive(true);_=StartActiveFeatures(generation);}}
+ void StopWallpaper(){var elapsed=Stopwatch.StartNew();deactivating=true;++activationGeneration;studioWindow?.Close();cancelBinTimer?.Invoke();mouseTrace.SetActive(false);ClearModeHotkeys();if(escapeRegistered){UnregisterHotKey(Handle,DevourEscapeId);escapeRegistered=false;}overlay.Hide();dot.Hide();radiusHandle.Hide();windowClose?.SetEnabled(false);recycleLayer.Hide();devourQueued=false;devour?.DismissRockDepth();if(devour?.Busy==true)devour.End();AbortCapture();overlay.Hide();dot.Hide();dot.Stop();radiusHandle.Stop();radiusHandle.Hide();overlayVisible=false;var oldDevour=devour;devour=null;oldDevour?.Dispose();var hadWallpaper=wallpaper!=null;foreach(var w in Surfaces())w.Park();if(!auditMode)try{DesktopIntegration.SetRecycle(false);}catch(Exception ex){Report("Restore original Recycle Bin: "+ex.Message);}if(hadWallpaper&&!auditMode&&!preserveFallback)try{DesktopIntegration.RestoreFallback();}catch(Exception ex){Report("Restore original wallpaper: "+ex.Message);}foreach(var w in secondary.Values)w.Dispose();secondary.Clear();wallpaper?.Dispose();wallpaper=null;nextRecycleSync=0;activation.Text="Activate";deactivating=false;Report("Singularity fully deactivated; preferences retained. "+elapsed.ElapsedMilliseconds+" ms.");}
  static List<ParkRecord> ReadJournal(){if(!File.Exists(Journal))return [];var raw=File.ReadAllText(Journal);return raw.TrimStart().StartsWith("[")?(JsonSerializer.Deserialize<List<ParkRecord>>(raw)??[]):[JsonSerializer.Deserialize<ParkRecord>(raw)??throw new InvalidOperationException("Invalid recovery record.")];}
  static void SaveJournal(List<ParkRecord> records){if(records.Count==0){if(File.Exists(Journal))File.Delete(Journal);return;}File.WriteAllText(Journal+".tmp",JsonSerializer.Serialize(records));File.Move(Journal+".tmp",Journal,true);}
  internal static bool RestoreIconAt(string path,Point original,Rectangle area,Point spacing,Func<List<Native.DesktopItem>> inventory,Func<string,Point,bool> position){
@@ -745,7 +798,12 @@ sealed class MainForm:Form {
   if(unresolved.Count>0)throw new InvalidOperationException($"{unresolved.Count} desktop recovery item(s) unavailable; unresolved journal retained.");
  }
  bool RecoveryBlocked(){return captures.Any(c=>c.RecoverOnly)||(captures.Count==0&&File.Exists(Journal));}
- void RetryPendingRecovery(long now){if(now<nextRecovery||captures.Count!=0||!File.Exists(Journal))return;nextRecovery=now+5000;try{Recover();Report("Pending desktop recovery completed.");}catch(Exception ex){Report("Recovery pending: "+ex.Message);}}
+ void RetryPendingRecovery(long now){
+  if(now<nextRecovery||captures.Count!=0)return;nextRecovery=now+5000;
+  try{if(File.Exists(Journal)){Recover();Report("Pending desktop recovery completed.");}
+   if(Native.ListView()!=IntPtr.Zero&&File.Exists(Path.Combine(Program.DataRoot,"recycle-widget-lease.json")))RecycleVisibilityLease.RestoreStale();
+  }catch(Exception ex){Report("Recovery pending: "+ex.Message);}
+ }
  internal static bool RecoveryRetryDue(bool recoverOnly,double now,double due)=>recoverOnly&&now>=due;
  void PersistCaptures()=>SaveJournal(captures.Where(c=>!c.Landed).Select(c=>new ParkRecord(c.Path,c.Original.X,c.Original.Y,c.Parking.X,c.Parking.Y)).ToList());
  void Reset(){gestureWallpaper?.SetGravity(Cursor.Position,0);gestureWallpaper=null;originHit=false;dragDistanceReached=false;sourceAtDown=null;candidates.Clear();startedOnDesktop=false;cancelled=false;gestureConsumed=false;nextSelect=0;firstEntry=null;}
@@ -807,7 +865,7 @@ sealed class MainForm:Form {
   }catch(Exception ex){if(automatic)captureLoops.Block(i.Path,i.Position,geometry,watch.Elapsed.TotalSeconds);Report("Capture not started: "+i.Name+" | "+ex.Message);var failed=captures.Find(c=>Slots.Same(c.Path,i.Path)&&c.EffectId==0);if(failed!=null){captures.Remove(failed);PersistCaptures();}return false;}
  }
  void ClearCircle(double now){
-  if(wallpaper==null||dot.Moving||now<nextClearance||RecoveryBlocked())return;nextClearance=now+.65;if(!Native.ManualIcons())return;
+  if(wallpaper==null||dot.Moving||radiusHandle.Moving||now<nextClearance||RecoveryBlocked())return;nextClearance=now+.65;if(!Native.ManualIcons())return;
   foreach(var w in Surfaces().Where(w=>w.Ready&&w.Config.HoleEnabled&&w.Config.CaptureEnabled&&(w.Config.Mode is CaptureMode.Eject or CaptureMode.Random)&&!w.View.Budget.Paused)){
    var inside=iconPositions.Where(i=>w.Bounds.Contains(i.Position)&&!OutsideFor(w,i.Position,CaptureFootprint(i,currentSpacing))&&!captures.Any(c=>Slots.Same(c.Path,i.Path))&&!captureLoops.Suppressed(i.Path,i.Position,CaptureGeometry(w))).ToArray();
    if(inside.Length==0)continue;
@@ -894,7 +952,7 @@ sealed class MainForm:Form {
   if(wallpaper==null){Reset();wasDown=down;return;}
   AdvanceCaptures(now,!down&&wasDown);ServiceDevourRequest();
   if(!Surfaces().Any(w=>w.Config.CaptureEnabled&&w.Config.HoleEnabled)&&!recycleLayer.Dragging){if(NeedsIconInventory()&&now>=nextSnapshot&&!down)RefreshIconPositions();if(wasDown||gestureWallpaper!=null)Reset();wasDown=down;return;}
-  if(devour?.Busy==true||devourQueued||sliderDragging||sliders.Any(b=>b.Dragging)||now-lastSliderChange<.18||dot.Moving){Reset();wasDown=down;return;}
+  if(devour?.Busy==true||devourQueued||sliderDragging||sliders.Any(b=>b.Dragging)||now-lastSliderChange<.18||dot.Moving||radiusHandle.Moving){Reset();wasDown=down;return;}
   if(lost){Reset();Report("Mouse trace overflow; gesture safely discarded.");}
   if(!down&&!wasDown&&samples.Count==0&&now>=nextSnapshot){if(NeedsIconInventory()) {RefreshIconPositions();ClearCircle(now);}else nextSnapshot=now+.65;}
   if(mouseTrace.Ready&&!lost){
@@ -913,20 +971,24 @@ sealed class MainForm:Form {
    if(!down&&wasDown){Reset();nextSnapshot=0;nextClearance=0;}wasDown=down;
   }
  }
- protected override void OnFormClosing(FormClosingEventArgs e){closing=true;ClearModeHotkeys();studioWindow?.Close();cancelShortcutRecording?.Invoke();preserveFallback=updating||(cfg.StartAtSignIn&&DesktopIntegration.StartupAllowed&&e.CloseReason==CloseReason.WindowsShutDown);if(escapeRegistered){UnregisterHotKey(Handle,DevourEscapeId);escapeRegistered=false;}poll.Stop();save.Stop();mouseTrace.Dispose();windowClose?.Dispose();StopWallpaper();recycleLayer.Dispose();if(!auditMode)try{DesktopIntegration.SetRecycle(false);Report("Original Recycle Bin icon restored on exit.");}catch(Exception ex){Report("Recycle Bin exit restore: "+ex.Message);}devour?.Dispose();overlay.Dispose();dot.Dispose();tray.Visible=false;tray.Dispose();cfg.Save();base.OnFormClosing(e);}
+ void FinishClosing(CloseReason reason){if(closing)return;closing=true;ClearModeHotkeys();studioWindow?.Close();cancelShortcutRecording?.Invoke();preserveFallback=updating||(cfg.StartAtSignIn&&DesktopIntegration.StartupAllowed&&reason==CloseReason.WindowsShutDown);if(escapeRegistered){UnregisterHotKey(Handle,DevourEscapeId);escapeRegistered=false;}poll.Stop();save.Stop();mouseTrace.Dispose();windowClose?.Dispose();StopWallpaper();recycleLayer.Dispose();if(!auditMode)try{DesktopIntegration.SetRecycle(false);Report("Original Recycle Bin icon restored on exit.");}catch(Exception ex){Report("Recycle Bin exit restore: "+ex.Message);}devour?.Dispose();overlay.Dispose();dot.Dispose();radiusHandle.Dispose();updater.Dispose();tray.Visible=false;tray.Dispose();cfg.Save();}
+ protected override void OnFormClosing(FormClosingEventArgs e){if(!queryingSession)FinishClosing(e.CloseReason);base.OnFormClosing(e);}
 }
 static class Program {
  internal static string DataRoot {get;private set;}=AppContext.BaseDirectory;
  [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern uint RegisterWindowMessage(string name);
  internal static readonly uint SetupCloseMessage=RegisterWindowMessage("SingularityDesktop.GracefulUpdate.v1");
- internal static EventWaitHandle UpdateSignal=null!;
+  internal static EventWaitHandle UpdateSignal=null!;
+ internal static void LogUnhandled(string source,Exception? error){try{File.AppendAllText(Path.Combine(DataRoot,"activity.log"),DateTime.Now.ToString("HH:mm:ss")+" "+source+": "+error+Environment.NewLine);}catch{}}
  [STAThread] static void Main(string[] args){
- ApplicationConfiguration.Initialize();
  DataRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Singularity","Settings");Directory.CreateDirectory(DataRoot);
- if(args.Length==2&&args[0]=="--devour-mute-guard"){try{DevourMuteLease.RunGuard(args[1]);}catch{}return;}
+ AppDomain.CurrentDomain.UnhandledException+=(s,e)=>LogUnhandled("Unhandled runtime failure",e.ExceptionObject as Exception);
+ TaskScheduler.UnobservedTaskException+=(s,e)=>{LogUnhandled("Unobserved background task failure",e.Exception);e.SetObserved();};
+ if(args.Contains("--startup"))LogUnhandled("Automatic startup: managed entry reached",null);ApplicationConfiguration.Initialize();if(args.Length==2&&args[0]=="--devour-mute-guard"){try{DevourMuteLease.RunGuard(args[1]);}catch{}return;}
  if(args.Length==2&&args[0]=="--recycle-widget-guard"){try{RecycleVisibilityLease.RunGuard(args[1]);}catch{}return;}
+if(args.Contains("--startup")){try{if(!DesktopIntegration.StartupAllowed||!Config.Load().StartAtSignIn){LogUnhandled("Automatic startup skipped: opt-in or Windows approval absent",null);return;}LogUnhandled("Automatic startup accepted",null);}catch(Exception ex){LogUnhandled("Automatic startup permission check failed",ex);return;}}
 if(!args.Contains("--after-update")&&!args.Contains("--after-update-hidden")&&!args.Contains("--uninstall-cleanup")&&!args.Contains("--configure-startup-on")&&!args.Contains("--configure-startup-off")&&Mutex.TryOpenExisting("SingularityDesktop-Setup-v1",out var setup)){setup.Dispose();return;}
- using var mutex=new Mutex(true,"SingularityInteractiveDesktop-v3",out bool fresh);if(!fresh){if(args.Contains("--uninstall-cleanup")||args.Contains("--configure-startup-on")||args.Contains("--configure-startup-off"))Environment.ExitCode=1;return;}
+ if(args.Contains("--startup"))LogUnhandled("Automatic startup process entered",null);using var mutex=new Mutex(true,"SingularityInteractiveDesktop-v3",out bool fresh);if(!fresh){if(args.Contains("--startup"))LogUnhandled("Automatic startup skipped: existing instance",null);if(args.Contains("--uninstall-cleanup")||args.Contains("--configure-startup-on")||args.Contains("--configure-startup-off"))Environment.ExitCode=1;return;}
  try{DevourMuteLease.RestoreStale();}catch(Exception ex){try{File.AppendAllText(Path.Combine(DataRoot,"activity.log"),"Devour audio recovery: "+ex.Message+Environment.NewLine);}catch{}}
  try{RecycleVisibilityLease.RestoreStale();}catch(Exception ex){try{File.AppendAllText(Path.Combine(DataRoot,"activity.log"),"Recycle widget recovery: "+ex.Message+Environment.NewLine);}catch{}}
  if(args.Contains("--uninstall-cleanup")){
@@ -942,5 +1004,5 @@ if(!args.Contains("--after-update")&&!args.Contains("--after-update-hidden")&&!a
    File.AppendAllText(Path.Combine(DataRoot,"activity.log"),"Installer startup preference: "+(enabled?"enabled":"disabled")+Environment.NewLine);
   }catch(Exception ex){try{DesktopIntegration.SetStartup(previous);}catch{}try{File.AppendAllText(Path.Combine(DataRoot,"activity.log"),"Startup configuration failed: "+ex.Message+Environment.NewLine);}catch{}Environment.ExitCode=1;}return;
  }
- if(args.Contains("--startup")&&!DesktopIntegration.StartupAllowed)return;using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,"SingularityDesktop.UpdateRequest.v2");UpdateSignal=signal;try{Application.Run(new MainForm(startup:args.Contains("--startup")||args.Contains("--after-update-hidden")));}catch(Exception ex){try{File.AppendAllText(Path.Combine(DataRoot,"activity.log"),"Startup failed: "+ex.Message+Environment.NewLine);}catch{}MessageBox.Show("Singularity could not start safely. "+ex.Message,"Singularity",MessageBoxButtons.OK,MessageBoxIcon.Error);Environment.ExitCode=1;}}
+ using var signal=new EventWaitHandle(false,EventResetMode.AutoReset,"SingularityDesktop.UpdateRequest.v2");UpdateSignal=signal;try{Application.Run(new MainForm(startup:args.Contains("--startup")||args.Contains("--after-update-hidden")));}catch(Exception ex){try{File.AppendAllText(Path.Combine(DataRoot,"activity.log"),"Startup failed: "+ex.Message+Environment.NewLine);}catch{}MessageBox.Show("Singularity could not start safely. "+ex.Message,"Singularity",MessageBoxButtons.OK,MessageBoxIcon.Error);Environment.ExitCode=1;}}
 }

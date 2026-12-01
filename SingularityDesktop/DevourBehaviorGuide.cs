@@ -4,14 +4,14 @@ namespace SingularityDesktop;
 internal sealed class DevourBehaviorGuide:Panel{
  internal DevourBehaviorGuide(){
   AccessibleName="Devour behavior guide";TabStop=false;BackColor=Theme.Surface;
-  foreach(var mode in Enum.GetValues<DevourMode>())Controls.Add(new BehaviorCard(mode));
+  Controls.Add(new BehaviorCard(DevourMode.Classic));Controls.Add(new BehaviorCard(DevourMode.Shutdown));
   Arrange();
  }
  protected override void OnSizeChanged(EventArgs e){base.OnSizeChanged(e);Arrange();}
  protected override void OnDpiChangedAfterParent(EventArgs e){base.OnDpiChangedAfterParent(e);Arrange();}
  void Arrange(){
   if(Controls.Count==0)return;int gap=Math.Max(4,7*DeviceDpi/96),y=0;
-  foreach(BehaviorCard card in Controls){int height=card.MeasureHeight(Math.Max(100,Width));card.SetBounds(0,y,Width,height);y+=height+gap;}
+  foreach(Control card in Controls){int height=card is BehaviorCard info?info.MeasureHeight(Math.Max(100,Width)):Math.Max(36,36*DeviceDpi/96);card.SetBounds(0,y,Width,height);y+=height+gap;}
   int total=y-gap;if(Height!=total)Height=total;
  }
  internal sealed class BehaviorCard:Label{

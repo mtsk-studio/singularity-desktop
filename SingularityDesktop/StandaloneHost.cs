@@ -1,54 +1,76 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 namespace SingularityDesktop;
 
-internal sealed class StandaloneHost:Form {
+internal sealed class StandaloneHost:Form,IWallpaperRenderer {
  WebView2 web=new(){Dock=DockStyle.Fill,DefaultBackgroundColor=Color.Black};
  readonly System.Windows.Forms.Timer watchdog=new(){Interval=100};readonly System.Windows.Forms.Timer fallbackTimer=new(){Interval=500};
  string desiredFallback="",appliedFallback="";long fallbackChanged;bool fallbackBusy,devourHidden,coreConfigured;long fallbackVerified,fallbackRetryAt;int fallbackFailures;bool fallbackDeferred;string appliedFallbackPath="";Rectangle attachedBounds;
- readonly Func<bool> canWriteFallback;readonly Action<string> report;readonly Action<long> arrival;readonly Action<string,bool> recoverGraphics;long healthAt,progressAt,completed;bool expectingGpu,intentionalPause,gpuReportedActive;string healthKey="";readonly string device;readonly string adapterKey;readonly GraphicsAdapter? selectedAdapter;readonly Rectangle targetBounds;string latest="{}";bool disposed,initializing,attached,ready,presentable,parked;long retryAt,rendererRecoveryAt;IntPtr desktopParent;
+ readonly Func<bool> canWriteFallback;readonly Action<string> report;readonly Action<long> arrival;readonly Action<string,bool> recoverGraphics;long healthAt,progressAt,completed;bool expectingGpu,intentionalPause,gpuReportedActive;bool? memoryLow;string healthKey="";readonly string device;readonly string adapterKey;readonly GraphicsAdapter? selectedAdapter;readonly Rectangle targetBounds;string latest="{}";StartupPreview? startupPreview;string previewAttempt="";long nextPreviewAttempt;bool disposed,initializing,attached,ready,presentable,parked;long retryAt,rendererRecoveryAt,nextLayerAttempt;int layerFailures;IntPtr desktopParent;
  public bool Ready=>ready&&attached&&!disposed;public string RenderStatus {get;private set;}="Initializing";public string ActiveAdapter {get;private set;}="";public string GpuDetails {get;private set;}="";
  static string AssetRoot=>Path.Combine(AppContext.BaseDirectory,"WebWallpaper");
- [DllImport("user32.dll",SetLastError=true)]static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr w,IntPtr l,uint flags,uint timeout,out IntPtr result);
- public StandaloneHost(Action<string> logger,Action<long> onArrival,string device,Rectangle bounds,Action<string,bool> recover,string adapter="auto",Func<bool>? allowFallback=null){canWriteFallback=allowFallback??(()=>true);adapterKey=adapter;selectedAdapter=GraphicsAdapters.Find(adapter);report=logger;arrival=onArrival;recoverGraphics=recover;this.device=device;targetBounds=bounds;Text="Singularity Native Wallpaper";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Bounds=new Rectangle(-10000,-10000,bounds.Width,bounds.Height);BackColor=Color.Black;Controls.Add(web);watchdog.Tick+=(s,e)=>{if(disposed)return;try{if(coreConfigured&&!ready&&!initializing&&rendererRecoveryAt!=0&&Environment.TickCount64>=rendererRecoveryAt){RecreateRenderer();return;}CheckGraphicsHealth();if(!coreConfigured&&!initializing&&Environment.TickCount64>=retryAt){RecreateRenderer();return;}if(presentable&&(!attached||!Native.IsWindow(desktopParent)||Native.GetParent(Handle)!=desktopParent||attachedBounds!=targetBounds))TryAttachReady();}catch(Exception ex){report("Host attach: "+ex.Message);}};fallbackTimer.Tick+=async(s,e)=>await RefreshFallbackAsync();}
+ public StandaloneHost(Action<string> logger,Action<long> onArrival,string device,Rectangle bounds,Action<string,bool> recover,string adapter="auto",Func<bool>? allowFallback=null){canWriteFallback=allowFallback??(()=>true);adapterKey=adapter;selectedAdapter=GraphicsAdapters.Find(adapter);report=logger;arrival=onArrival;recoverGraphics=recover;this.device=device;targetBounds=bounds;Text="Singularity Native Wallpaper";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Bounds=new Rectangle(-10000,-10000,bounds.Width,bounds.Height);BackColor=Color.Black;Controls.Add(web);watchdog.Tick+=(s,e)=>{if(disposed)return;try{if(!parked&&!presentable)TryShowStartupPreview();if(StartupRecoveryDue(coreConfigured,ready,presentable,initializing,Environment.TickCount64,rendererRecoveryAt)){report("Renderer did not become presentable; recreating.");RecreateRenderer();return;}CheckGraphicsHealth();if(initializing)return;if(!coreConfigured&&!initializing&&Environment.TickCount64>=retryAt){RecreateRenderer();return;}if(presentable&&!parked){
+ if(attached&&Native.IsWindow(desktopParent)&&Native.GetParent(Handle)==desktopParent&&attachedBounds==targetBounds&&OwnsWallpaperLayer()){layerFailures=0;nextLayerAttempt=0;}
+ else if(Environment.TickCount64>=nextLayerAttempt){nextLayerAttempt=Environment.TickCount64+LayerRetryDelay(layerFailures++);TryAttachReady();}
+}}catch(Exception ex){report("Host attach: "+ex.Message);}};fallbackTimer.Tick+=async(s,e)=>await RefreshFallbackAsync();}
+ internal static int LayerRetryDelay(int failures)=>Math.Min(15000,1500*(1<<Math.Clamp(failures,0,4)));
+ internal static bool StartupRecoveryDue(bool configured,bool ready,bool presentable,bool initializing,long now,long deadline)=>configured&&(!ready||!presentable)&&!initializing&&deadline!=0&&now>=deadline;
  protected override bool ShowWithoutActivation=>true;
  protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x80|0x20;return p;}}
+ bool OwnsWallpaperLayer()=>DesktopWallpaperLayer.Owns(Handle,desktopParent,targetBounds);
  void Attach(){
-  if(disposed)return;var prog=Native.FindWindow("Progman",null);if(prog==IntPtr.Zero)throw new InvalidOperationException("Windows desktop unavailable.");
-  var list=Native.ListView();if(list==IntPtr.Zero)throw new InvalidOperationException("Explorer icon view unavailable.");var def=Native.GetParent(list);var owner=Native.GetParent(def);
-  // Raised desktop: place our own layered child immediately behind the icon view, independently of other wallpaper apps.
-  bool raised=owner==prog&&(Native.GetWindowLong(prog,-20)&0x00200000)!=0;
-  IntPtr parent,after;
-  if(raised){parent=prog;after=def;}
-  else{parent=Native.WallpaperHost();if(parent==IntPtr.Zero){SendMessageTimeout(prog,0x052c,(IntPtr)0xD,(IntPtr)1,2,1000,out _);parent=Native.WallpaperHost();}if(parent==IntPtr.Zero)throw new InvalidOperationException("No safe wallpaper layer found.");after=IntPtr.Zero;}
-  var h=Handle;var style=Native.GetWindowLong(h,-16);Native.SetWindowLong(h,-16,(style|0x40000000)&unchecked((int)~0x80000000));
-  Native.SetParent(h,parent);if(Native.GetParent(h)!=parent)throw new InvalidOperationException("Desktop parenting failed.");
-  int ex=Native.GetWindowLong(h,-20)|0x08000000|0x80|0x20;if(raised)ex|=0x80000;Native.SetWindowLong(h,-20,ex);if(raised)Native.SetLayeredWindowAttributes(h,0,255,2);
-  var screen=targetBounds;var pt=new Native.Pt(screen.X,screen.Y);Native.ScreenToClient(parent,ref pt);
-  if(!Native.SetWindowPos(h,after,pt.X,pt.Y,screen.Width,screen.Height,0x0010|0x0020|0x0040))throw new InvalidOperationException("Desktop window positioning failed.");
-  desktopParent=parent;attachedBounds=screen;attached=true;report("Standalone attached: "+Native.Class(parent)+"; behind icons; raised="+raised);
+  if(disposed)return;var a=DesktopWallpaperLayer.Attach(Handle,targetBounds);desktopParent=a.Parent;attachedBounds=targetBounds;attached=true;
+  report("Standalone attached: "+Native.Class(a.Parent)+"; behind icons; raised="+a.Raised);
+ }
+ sealed class StartupPreview:Form {
+  readonly Bitmap frame;
+  internal StartupPreview(Bitmap frame,Rectangle bounds){this.frame=frame;FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Bounds=new Rectangle(-10000,-10000,bounds.Width,bounds.Height);BackColor=Color.Black;BackgroundImage=frame;BackgroundImageLayout=ImageLayout.Stretch;Text="Singularity cached startup frame";}
+  protected override bool ShowWithoutActivation=>true;
+  protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x80|0x20;return p;}}
+  protected override void Dispose(bool disposing){if(disposing){BackgroundImage=null;frame.Dispose();}base.Dispose(disposing);}
+ }
+ internal static string PreviewCacheKey(string device,string spec)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(device+"\n"+spec)));
+ string PreviewCachePrefix=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(device)))[..16];
+ string PreviewCachePath(string spec)=>Path.Combine(DesktopIntegration.Root,"startup-preview-"+PreviewCachePrefix+"-"+PreviewCacheKey(device,spec)+".png");
+ void SavePreview(string spec,byte[] bytes){
+  if(bytes.Length>32*1024*1024||spec.Length==0)return;
+  try{using var ms=new MemoryStream(bytes);using var img=Image.FromStream(ms);if(img.Width!=targetBounds.Width||img.Height!=targetBounds.Height)return;
+   Directory.CreateDirectory(DesktopIntegration.Root);string path=PreviewCachePath(spec);if(File.Exists(path))return;string temp=path+".tmp";File.WriteAllBytes(temp,bytes);File.Move(temp,path,true);
+   foreach(var file in Directory.GetFiles(DesktopIntegration.Root,"startup-preview-"+PreviewCachePrefix+"-*.png"))if(file!=path)try{File.Delete(file);}catch{}
+  }catch(Exception ex){report("Startup preview cache: "+ex.Message);}
+ }
+ void CloseStartupPreview(){var previous=startupPreview;startupPreview=null;previous?.Dispose();}
+ void TryShowStartupPreview(){
+  if(disposed||parked||presentable||!canWriteFallback()||Environment.TickCount64<nextPreviewAttempt)return;
+  if(Native.ListView()==IntPtr.Zero||!DesktopIntegration.IsInteractiveDesktop())return;
+  var spec=FallbackSpec();if(spec.Length==0)return;
+  if(startupPreview!=null&&previewAttempt==spec)return;
+  nextPreviewAttempt=Environment.TickCount64+500;CloseStartupPreview();if(previewAttempt==spec)return;previewAttempt=spec;
+  try{var path=PreviewCachePath(spec);if(!File.Exists(path)||new FileInfo(path).Length>32*1024*1024)return;
+   using var image=Image.FromFile(path);if(image.Width!=targetBounds.Width||image.Height!=targetBounds.Height)return;
+   startupPreview=new StartupPreview(new Bitmap(image),targetBounds);startupPreview.Show();DesktopWallpaperLayer.Attach(startupPreview.Handle,targetBounds);
+   report("Cached wallpaper visible; live renderer warming up.");
+  }catch(Exception ex){CloseStartupPreview();report("Startup preview skipped: "+ex.Message);}
  }
  void TryAttachReady(){
   if(disposed||parked||!ready||!presentable||Native.ListView()==IntPtr.Zero||Environment.TickCount64<retryAt)return;
-  try{Attach();if(!Visible)Show();watchdog.Interval=1500;fallbackTimer.Start();Publish(latest);report("Standalone renderer ready (WebView2).");_=ProbeAsync();}
+  try{Attach();if(!Visible)Show();CloseStartupPreview();watchdog.Interval=1500;fallbackTimer.Start();Publish(latest);report("Standalone renderer ready (WebView2).");_=ProbeAsync();}
   catch(Exception ex){attached=false;Hide();retryAt=Environment.TickCount64+500;report("Host attach pending: "+ex.Message);}
  }
  public async Task StartAsync(){
   if(initializing||disposed||coreConfigured)return;initializing=true;watchdog.Start();
   try{
    if(!File.Exists(Path.Combine(AssetRoot,"index-v18-devour.html")))throw new FileNotFoundException("Bundled wallpaper assets are missing.");
-   Show(); // Offscreen until the selected media is ready and Explorer exists.
-   var data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Singularity","WebView2-"+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(device+":"+adapterKey)))[..16]);
-   var options=new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows "+GraphicsAdapters.Arguments(adapterKey));
-   var env=await CoreWebView2Environment.CreateAsync(null,data,options);if(disposed)return;await web.EnsureCoreWebView2Async(env);if(disposed)return;
+   TryShowStartupPreview();Show(); // Offscreen until the selected media is ready and Explorer exists.
+   var env=await RendererEnvironment.Create(adapterKey);if(disposed)return;await web.EnsureCoreWebView2Async(env);if(disposed)return;
    var core=web.CoreWebView2;core.Settings.AreDefaultContextMenusEnabled=false;core.Settings.AreDevToolsEnabled=false;core.Settings.IsStatusBarEnabled=false;core.Settings.AreBrowserAcceleratorKeysEnabled=false;
    WebViewSecurity.Apply(core,env);
    core.SetVirtualHostNameToFolderMapping("singularity.local",AssetRoot,CoreWebView2HostResourceAccessKind.DenyCors);
    core.NavigationStarting+=(s,e)=>{if(!e.Uri.StartsWith("https://singularity.local/",StringComparison.OrdinalIgnoreCase))e.Cancel=true;};
-   core.WebMessageReceived+=(s,e)=>{if(!e.Source.StartsWith("https://singularity.local/",StringComparison.OrdinalIgnoreCase))return;try{var msg=e.TryGetWebMessageAsString();if(msg.StartsWith("motion-ready:")){report(device+" Smooth media "+msg[13..]);return;}if(msg.StartsWith("render-health:")){OnGraphicsHealth(msg[14..]);return;}if(msg.StartsWith("render-failed:")){if(expectingGpu&&!intentionalPause&&!devourHidden)RecoverGraphics(msg[14..],false);return;}if(msg=="render-degraded:1080p"){if(expectingGpu&&!intentionalPause&&!devourHidden)RecoverGraphics("Sustained GPU overload; selected 1080p",true);return;}if(msg.StartsWith("render-status:")){RenderStatus=msg[14..];report(device+" "+RenderStatus);appliedFallback="";return;}if(msg.StartsWith("arrival:")&&long.TryParse(msg.AsSpan(8),out long id)){arrival(id);return;}if(msg=="ready"){ready=true;rendererRecoveryAt=0;presentable=false;healthAt=progressAt=Environment.TickCount64;completed=0;gpuReportedActive=false;Publish(latest);return;}if(msg=="startup-presentable"){presentable=true;TryAttachReady();return;}}catch(Exception ex){report("Renderer message: "+ex.Message);}};
-   core.NavigationCompleted+=(s,e)=>{if(!e.IsSuccess){ready=false;presentable=false;Hide();report("Standalone navigation failed: "+e.WebErrorStatus);}};
+   core.WebMessageReceived+=(s,e)=>{if(!e.Source.StartsWith("https://singularity.local/",StringComparison.OrdinalIgnoreCase))return;try{var msg=e.TryGetWebMessageAsString();if(msg.StartsWith("motion-ready:")){report(device+" Smooth media "+msg[13..]);return;}if(msg.StartsWith("render-health:")){OnGraphicsHealth(msg[14..]);return;}if(msg.StartsWith("render-failed:")){if(expectingGpu&&!intentionalPause&&!devourHidden)RecoverGraphics(msg[14..],false);return;}if(msg=="render-degraded:1080p"){if(expectingGpu&&!intentionalPause&&!devourHidden)RecoverGraphics("Sustained GPU overload; selected 1080p",true);return;}if(msg.StartsWith("render-status:")){RenderStatus=msg[14..];report(device+" "+RenderStatus);appliedFallback="";return;}if(msg.StartsWith("arrival:")&&long.TryParse(msg.AsSpan(8),out long id)){arrival(id);return;}if(msg=="ready"){ready=true;rendererRecoveryAt=Environment.TickCount64+15000;presentable=false;healthAt=progressAt=Environment.TickCount64;completed=0;gpuReportedActive=false;Publish(latest);return;}if(msg=="startup-presentable"){presentable=true;rendererRecoveryAt=0;TryAttachReady();return;}}catch(Exception ex){report("Renderer message: "+ex.Message);}};
+   core.NavigationCompleted+=(s,e)=>{if(!e.IsSuccess){ready=false;presentable=false;rendererRecoveryAt=Environment.TickCount64+3000;Hide();report("Standalone navigation failed: "+e.WebErrorStatus);}};
    core.ProcessFailed+=(s,e)=>{
     var kind=e.ProcessFailedKind;if(kind is not (CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive))return;
     try{BeginInvoke((Action)(()=>{if(disposed||web.CoreWebView2!=core)return;ready=false;presentable=false;attached=false;watchdog.Interval=100;Hide();rendererRecoveryAt=Environment.TickCount64+8000;healthAt=progressAt=Environment.TickCount64;gpuReportedActive=false;report("Standalone renderer interrupted: "+kind);
@@ -60,7 +82,7 @@ internal sealed class StandaloneHost:Form {
   finally{initializing=false;}
  }
  void RecreateRenderer(){
-  if(disposed||initializing)return;ready=false;presentable=false;attached=false;coreConfigured=false;rendererRecoveryAt=0;watchdog.Interval=100;fallbackTimer.Stop();Hide();
+  if(disposed||initializing)return;ready=false;presentable=false;attached=false;coreConfigured=false;memoryLow=null;rendererRecoveryAt=0;watchdog.Interval=100;fallbackTimer.Stop();Hide();
   var previous=web;Controls.Remove(previous);previous.Dispose();web=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=Color.Black};Controls.Add(web);healthAt=progressAt=Environment.TickCount64;gpuReportedActive=false;_=StartAsync();
  }
  async Task ProbeAsync(){try{await Task.Delay(1300);if(disposed||!Ready)return;var result=await web.ExecuteScriptAsync("JSON.stringify({edge:V.edge.readyState,top:V.top.readyState,renderer:\"canvas2d\",worker:!!starWorker,width:innerWidth,height:innerHeight,style:s.style})");report("Standalone media: "+result);}catch(Exception ex){report("Standalone probe: "+ex.Message);}}
@@ -82,8 +104,8 @@ internal sealed class StandaloneHost:Form {
   try{var result=await web.ExecuteScriptAsync("window.takeDevourDisc()");return result=="null"?null:result;}
   catch(Exception ex){report("Devour disc snapshot unavailable: "+ex.Message);return null;}
  }
- public void Park(){parked=true;fallbackTimer.Stop();Hide();}
- public void Resume(){parked=false;appliedFallback="";desiredFallback="";fallbackRetryAt=0;TryAttachReady();}
+ public void Park(){parked=true;fallbackTimer.Stop();CloseStartupPreview();Hide();}
+ public void Resume(){parked=false;layerFailures=0;nextLayerAttempt=0;healthAt=progressAt=Environment.TickCount64;appliedFallback="";desiredFallback="";fallbackRetryAt=0;TryAttachReady();}
  public async Task<string?> TakeDevourMatter(){
   if(!Ready)return null;
   try{var value=await web.ExecuteScriptAsync("window.takeDevourMatter()");return JsonSerializer.Deserialize<string>(value);}
@@ -116,7 +138,7 @@ internal sealed class StandaloneHost:Form {
    var json=await web.ExecuteScriptAsync("window.createStaticFallback("+spec+")");
    if(disposed||parked||intentionalPause||devourHidden||!canWriteFallback()||!DesktopIntegration.IsInteractiveDesktop()||spec!=FallbackSpec())return;
    var image=JsonSerializer.Deserialize<string>(json);if(image==null||!image.StartsWith("data:image/png;base64,"))return;
-   string path=DesktopIntegration.ApplyFallback(Convert.FromBase64String(image[22..]),targetBounds);
+   var bytes=Convert.FromBase64String(image[22..]);SavePreview(spec,bytes);string path=DesktopIntegration.ApplyFallback(bytes,targetBounds);
    appliedFallback=spec;appliedFallbackPath=path;fallbackVerified=Environment.TickCount64;fallbackFailures=0;fallbackRetryAt=0;report("Static fallback synchronized: "+spec+" | "+Path.GetFileName(path));
   }catch(Exception ex){fallbackFailures=Math.Min(6,fallbackFailures+1);fallbackRetryAt=Environment.TickCount64+Math.Min(120000,5000L*(1L<<fallbackFailures));report("Static fallback retry deferred ("+ex.HResult.ToString("X8")+"): "+ex.Message);}
   finally{fallbackBusy=false;}
@@ -139,7 +161,11 @@ internal sealed class StandaloneHost:Form {
   }catch{}
  }
  void CheckGraphicsHealth(){
-  if(!ready||!expectingGpu||intentionalPause||devourHidden||disposed)return;long now=Environment.TickCount64;
+  if(!ready||!presentable||parked||intentionalPause||devourHidden||disposed)return;long now=Environment.TickCount64;
+  if(!expectingGpu){
+   if(now-healthAt>15000){report("Wallpaper heartbeat timed out; recreating without changing user settings.");RecreateRenderer();}
+   return;
+  }
   if(now-healthAt>9000||gpuReportedActive&&now-progressAt>6500){
    RecoverGraphics("Renderer stopped responding or GPU made no completed-frame progress",false);
    if(coreConfigured&&!disposed)try{web.CoreWebView2.Reload();}catch{}
@@ -148,10 +174,10 @@ internal sealed class StandaloneHost:Form {
  public void Publish(string json){latest=json;
   try{using var doc=JsonDocument.Parse(json);var q=doc.RootElement;string requested=q.GetProperty("renderer").GetString()??"video";var key=requested+":"+q.GetProperty("gpuQuality").GetString();bool paused=q.GetProperty("renderPaused").GetBoolean()||q.GetProperty("batteryRestricted").GetBoolean();
    if(healthKey!=key||intentionalPause!=paused){healthKey=key;healthAt=progressAt=Environment.TickCount64;completed=0;gpuReportedActive=false;}
-   expectingGpu=(requested=="auto"||requested=="procedural")&&(!q.TryGetProperty("holeEnabled",out var hole)||hole.GetBoolean());intentionalPause=paused;if(!expectingGpu||paused){ActiveAdapter="";GpuDetails="";}
+   expectingGpu=(requested=="auto"||requested=="procedural")&&(!q.TryGetProperty("holeEnabled",out var hole)||hole.GetBoolean());intentionalPause=paused;if(ready&&coreConfigured&&memoryLow!=paused){RendererEnvironment.Memory(web.CoreWebView2,paused);memoryLow=paused;}if(!expectingGpu||paused){ActiveAdapter="";GpuDetails="";}
   }catch{}
   if(!ready||!coreConfigured||disposed)return;try{web.CoreWebView2.PostWebMessageAsJson(json);}catch{ready=false;rendererRecoveryAt=Environment.TickCount64+3000;}}
- protected override void Dispose(bool disposing){if(disposing&&!disposed){disposed=true;ready=false;watchdog.Stop();watchdog.Dispose();fallbackTimer.Stop();fallbackTimer.Dispose();web.Dispose();}base.Dispose(disposing);}
+ protected override void Dispose(bool disposing){if(disposing&&!disposed){disposed=true;ready=false;CloseStartupPreview();watchdog.Stop();watchdog.Dispose();fallbackTimer.Stop();fallbackTimer.Dispose();web.Dispose();}base.Dispose(disposing);}
 }
 
 

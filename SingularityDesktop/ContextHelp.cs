@@ -27,16 +27,19 @@ internal static class ContextHelp {
   ["Icon interaction sounds"]="Plays sound effects when icons are captured or ejected.",
   ["Window closing sound"]="Plays sound during the black-hole window-closing animation.",
   ["Classic"]="Original cinematic absorption and rebirth, without changing Windows power state.",
-  ["Privacy"]="Temporarily covers every display. Not a security lock; Escape or the Devour shortcut restores.",
-  ["Behavior shortcuts"]="Assign separate shortcuts. Supported occupied shortcuts take priority while Devour is active. Native Win+L stays protected.",
-  ["Reset"]="Restores Classic to Ctrl+D and clears Privacy. Save shortcuts applies the reset.",
-  ["Transition duration"]="Duration of Privacy absorption/restoration. Classic retains its own speed.",
-  ["Automatic Privacy"]="Starts visual privacy after the configured idle delay. Input cancels or restores it. Never locks or sleeps automatically.",
-  ["Idle delay"]="Minutes of keyboard and mouse inactivity before automatic Privacy.",
+  ["Shutdown"]="Absorbs the desktop and uses Classic's explosion to eject fragments offscreen, then requests shutdown.",
+  ["Shutdown absorption duration"]="Sets the length of the absorption phase before the automatic Classic explosion.",
+  ["Check for updates"]="Checks the official GitHub stable release and offers a verified update if available.",
+  ["Black hole size"]="Changes the visible size of the black hole.",
+  ["Effect radius"]="Changes the radius within which desktop objects interact with the black hole.",
+  ["Classic animation speed"]="Changes the speed of Classic absorption and restoration.",
+  ["Idle delay"]="Controls the delay before an automatic action.",
+  ["Behavior shortcuts"]="Assign separate Classic and Shutdown shortcuts. Shutdown requires an assigned free shortcut and starts directly. Escape cancels before power-off. Win+L stays protected.",
+  ["Reset"]="Restores Classic to Ctrl+D and clears Shutdown. Save shortcuts applies the reset.",
   ["Save shortcuts"]="Validates and saves each mode shortcut together. Cancel discards all changes.",
   ["Shortcut modifier"]="Choose a modifier or disable the direct mode shortcut.",
   ["Shortcut key"]="Choose a supported keyboard key for this direct mode shortcut.",
-  ["Enable Devour"]="Enables the global Devour keyboard shortcut and its desktop absorption/restoration animation.",
+  ["Enable Devour"]="Enables Classic Devour; a separately assigned Shutdown shortcut works while Singularity is active.",
   ["Black hole window closing"]="Normal windows fold into the corner black hole. Maximized windows break into fragments and spiral into the center black hole.",
   ["Normal window speed"]="Controls the corner cloth absorption speed independently of maximized windows.",
   ["Maximized Devour speed"]="Controls how quickly a maximized window fragments and spirals into the central black hole.",
@@ -105,7 +108,7 @@ internal static class ContextHelp {
   ["Continue"]="Confirms the action described in the dialog.",
   ["Reset all"]="Confirms resetting all settings described in the dialog."
  };
- static readonly ConditionalWeakTable<Control,object> attached=new();
+ static readonly ConditionalWeakTable<Control,object> attached=new(),treeAttached=new();
  static readonly ConditionalWeakTable<Form,HelpSession> sessions=new();
  internal static string Describe(Control c){
   string name=c.AccessibleName??c.Text;
@@ -113,13 +116,17 @@ internal static class ContextHelp {
   if(Copy.TryGetValue(c.Text,out var text))return text;
   var canonical=c.Text.TrimEnd('.','\u2026');if(Copy.TryGetValue(canonical+".",out text))return text;
   if(Copy.TryGetValue(name,out text))return text;
+  if(!string.IsNullOrWhiteSpace(c.AccessibleDescription))return c.AccessibleDescription;
+  if(c.Name=="CheckForUpdates")return Copy["Check for updates"];
+  if(c is TrackBar){var label=name.Trim();return string.IsNullOrWhiteSpace(label)?"Adjust this value using the slider or arrow keys.":"Adjust "+label.ToLowerInvariant()+" using the slider or arrow keys.";}
+  if(c is ButtonBase&&c is not ModeShortcutDialog.RecordingDot&&!string.IsNullOrWhiteSpace(name))return c is CheckBox?"Turns "+name.ToLowerInvariant()+" on or off.":"Select "+name+" to perform this action.";
   if(c is ModeShortcutDialog.RecordingDot)return "Click to record this mode. Backspace clears its shortcut; Escape cancels recording.";
   if(c is ComboBox)return name.Contains("display",StringComparison.OrdinalIgnoreCase)?"Choose the display or option to configure.": "Choose an option from the list. Use the arrow keys to navigate and Enter to select.";
   return "";
  }
- internal static void AttachTree(Control root){Attach(root);foreach(Control child in root.Controls)AttachTree(child);}
+ internal static void AttachTree(Control root){Attach(root);if(treeAttached.TryGetValue(root,out _)==false){treeAttached.Add(root,new object());root.ControlAdded+=(s,e)=>{if(e.Control!=null)AttachTree(e.Control);};}foreach(Control child in root.Controls)AttachTree(child);}
  internal static void Attach(Control c){
-  if(c is not ButtonBase&&c is not ComboBox&&c is not TabControl)return;
+  if(c is not ButtonBase&&c is not ComboBox&&c is not TabControl&&c is not TrackBar)return;
   if(attached.TryGetValue(c,out _))return;attached.Add(c,new object());
   if(Describe(c) is {Length:>0} text&&string.IsNullOrWhiteSpace(c.AccessibleDescription))c.AccessibleDescription=text;
   c.MouseEnter+=(s,e)=>Update(c);c.MouseMove+=(s,e)=>Update(c);c.MouseLeave+=(s,e)=>Hide(c);
@@ -129,7 +136,7 @@ internal static class ContextHelp {
  }
  internal static void Update(Control c){
   if(c.IsDisposed||!c.Visible)return;
-  if(c is PremiumSwitch sw&&!SystemInformation.HighContrast&&!sw.HelpBounds.Contains(c.PointToClient(Cursor.Position))){Hide(c);return;}
+
   if(c.FindForm() is not Form f)return;
   if(c is TabControl tabs){var pt=tabs.PointToClient(Cursor.Position);for(int i=0;i<tabs.TabCount;i++){var r=tabs.GetTabRect(i);if(r.Contains(pt)){sessions.GetValue(f,form=>new HelpSession(form)).Queue(c,tabs.TabPages[i].ToolTipText,r);return;}}Hide(c);return;}
   if(Describe(c).Length>0)sessions.GetValue(f,form=>new HelpSession(form)).Queue(c);
@@ -149,10 +156,10 @@ internal static class ContextHelp {
  sealed class HelpSession:IDisposable {
   readonly Form form;readonly ToolTip tip=new(){OwnerDraw=true,ShowAlways=true,UseAnimation=false,UseFading=false};readonly System.Windows.Forms.Timer delay=new(){Interval=450};
   Control? target;Rectangle? anchor;string? custom;bool visible;string body="";Font font=new("Segoe UI",9f);
-  internal HelpSession(Form owner){form=owner;delay.Tick+=(s,e)=>{delay.Stop();if(target is Control c&&c.Visible&&!c.IsDisposed){var pt=c.PointToClient(Cursor.Position);if((anchor??c.ClientRectangle).Contains(pt)&&(c is not PremiumSwitch sw||SystemInformation.HighContrast||sw.HelpBounds.Contains(pt)))ShowNow(c,custom,anchor);else Hide(c);}};tip.Popup+=(s,e)=>{e.ToolTipSize=Measure(target?.DeviceDpi??96);};tip.Draw+=(s,e)=>{var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(SystemInformation.HighContrast?SystemColors.Info:Theme.Background);var rect=new Rectangle(0,0,e.Bounds.Width-1,e.Bounds.Height-1);using var border=new Pen(SystemInformation.HighContrast?SystemColors.InfoText:Theme.Line);g.DrawRectangle(border,rect);TextRenderer.DrawText(g,body,font,new Rectangle(12,10,e.Bounds.Width-24,e.Bounds.Height-20),SystemInformation.HighContrast?SystemColors.InfoText:Theme.Text,TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl);};form.Deactivate+=(s,e)=>Clear();form.VisibleChanged+=(s,e)=>{if(!form.Visible)Clear();};form.Disposed+=(s,e)=>Dispose();}
+  internal HelpSession(Form owner){form=owner;delay.Tick+=(s,e)=>{delay.Stop();if(target is Control c&&c.Visible&&!c.IsDisposed){var pt=c.PointToClient(Cursor.Position);if((anchor??c.ClientRectangle).Contains(pt))ShowNow(c,custom,anchor);else Hide(c);}};tip.Popup+=(s,e)=>{e.ToolTipSize=Measure(target?.DeviceDpi??96);};tip.Draw+=(s,e)=>{var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(SystemInformation.HighContrast?SystemColors.Info:Theme.Background);var rect=new Rectangle(0,0,e.Bounds.Width-1,e.Bounds.Height-1);using var border=new Pen(SystemInformation.HighContrast?SystemColors.InfoText:Theme.Line);g.DrawRectangle(border,rect);TextRenderer.DrawText(g,body,font,new Rectangle(12,10,e.Bounds.Width-24,e.Bounds.Height-20),SystemInformation.HighContrast?SystemColors.InfoText:Theme.Text,TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl);};form.Deactivate+=(s,e)=>Clear();form.VisibleChanged+=(s,e)=>{if(!form.Visible)Clear();};form.Disposed+=(s,e)=>Dispose();}
   Size Measure(int dpi){int w=(int)Math.Round(286*dpi/96f);var size=TextRenderer.MeasureText(body,font,new Size(w-24,0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl);return new Size(w,Math.Max(38,size.Height+22));}
   internal void Queue(Control c,string? message=null,Rectangle? bounds=null){if(ReferenceEquals(c,target)&&anchor==bounds&&custom==message)return;Clear();target=c;anchor=bounds;custom=message;delay.Start();}
-  internal void ShowNow(Control c,string? message=null,Rectangle? bounds=null){if(visible&&ReferenceEquals(c,target)&&anchor==bounds&&custom==message)return;Clear();target=c;anchor=bounds;custom=message;body=message??Describe(c);if(body.Length==0)return;visible=true;var local=bounds??(c is PremiumSwitch sw?sw.HelpBounds:c.ClientRectangle);var absolute=c.RectangleToScreen(local);var work=Screen.FromControl(c).WorkingArea;var size=Measure(c.DeviceDpi);var placement=Above(absolute,work,size,Cursor.Position,Math.Max(12,SystemInformation.CursorSize.Height/2));tip.Show(body,c,c.PointToClient(placement.Location),8000);}
+  internal void ShowNow(Control c,string? message=null,Rectangle? bounds=null){if(visible&&ReferenceEquals(c,target)&&anchor==bounds&&custom==message)return;Clear();target=c;anchor=bounds;custom=message;body=message??Describe(c);if(body.Length==0)return;visible=true;var local=bounds??c.ClientRectangle;var absolute=c.RectangleToScreen(local);var work=Screen.FromControl(c).WorkingArea;var size=Measure(c.DeviceDpi);var placement=Above(absolute,work,size,Cursor.Position,Math.Max(12,SystemInformation.CursorSize.Height/2));tip.Show(body,c,c.PointToClient(placement.Location),8000);}
   internal void Hide(Control c){if(ReferenceEquals(target,c))Clear();}
   void Clear(){delay.Stop();if(target!=null&&!target.IsDisposed)tip.Hide(target);target=null;anchor=null;custom=null;visible=false;}
   public void Dispose(){Clear();delay.Dispose();tip.Dispose();font.Dispose();}

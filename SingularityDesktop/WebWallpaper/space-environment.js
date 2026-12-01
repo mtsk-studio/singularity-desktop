@@ -145,18 +145,18 @@ window.SingularitySpace=(()=>{
   }
   // Match the screenshot fragments' burst, circular settling and final lock,
  // using independent seeds and unbroken rock sprites instead of texture tiles.
- function restorePath(W,H,s,disk,t){
+ function restorePath(W,H,s,disk,t,exit=false){
   const v=geometry(W,H,s,disk);
   for(const o of field.items){
    const dest=orbit(o,W,H,s,disk),dx=dest.x-v.cx,dy=dest.y-v.cy,a=Math.atan2(dy,dx);
    const n=rnd(o.id+910),m=rnd(o.id+911),z=rnd(o.id+912),u=clamp((t-2.35-.1-.36*n)/(2.35+.2*m)),b=1-Math.pow(1-u,3),spread=a+Math.PI+(m-.5)*.65;
-   const far=Math.min(W*.47/Math.max(.035,Math.abs(Math.cos(spread))),H*.47/Math.max(.035,Math.abs(Math.sin(spread))))*(.78+.22*z);
+   const far=(exit?3.5:1)*Math.min(W*.47/Math.max(.035,Math.abs(Math.cos(spread))),H*.47/Math.max(.035,Math.abs(Math.sin(spread))))*(.78+.22*z);
    const sx=Math.cos(spread)*far*b,sy=Math.sin(spread)*far*b,ex=W*.43,ey=H*.43;
-   const settle=smooth(clamp((t-5.15-.65*z)/(14.15-.65*z))),phase=Math.atan2(sy/ey,sx/ex),radius=clamp(Math.hypot(sx/ex,sy/ey),.18,.95)*(.66+.34*z);
+   const settle=exit?0:smooth(clamp((t-5.15-.65*z)/(14.15-.65*z))),phase=Math.atan2(sy/ey,sx/ex),radius=clamp(Math.hypot(sx/ex,sy/ey),.18,.95)*(.66+.34*z);
    const angle=phase+tau*(.72+.90*n)*settle+Math.sin(Math.PI*settle)*(m-.5)*1.35,enter=smooth(clamp(settle/.12)),lock=smooth(clamp((settle-.12)/.88));
    o.x=v.cx+(sx*(1-enter)+Math.cos(angle)*radius*ex*enter)*(1-lock)+dx*lock;
    o.y=v.cy+(sy*(1-enter)+Math.sin(angle)*radius*ey*enter)*(1-lock)+dy*lock;
-   o.scale=t>=19.3?1:smooth(clamp(u/.12))*(.24+.76*smooth(u));
+   o.scale=t>=19.3?1:smooth(clamp(u/.12))*(.24+.76*smooth(u))*(exit?1-smooth(clamp((t-4.3)/1.3)):1);
    if(t>=19.3){o.x=dest.x;o.y=dest.y;}
   }
  }

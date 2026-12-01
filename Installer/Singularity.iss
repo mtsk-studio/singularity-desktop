@@ -171,7 +171,7 @@ begin
               Result := 'Unable to verify the running Singularity executable. No files were replaced.'; exit;
             end;
             SetLength(image, chars);
-            if CompareText(ExtractFileName(image), 'SingularityDesktop.exe') <> 0 then begin
+            if CompareText(ExpandFileName(image), ExpandFileName(ExpandConstant('{app}\SingularityDesktop.exe'))) <> 0 then begin
               Result := 'The window is not owned by Singularity. No files were replaced.'; exit;
             end;
             Log('Verified running executable: ' + image);
@@ -194,12 +194,6 @@ begin
         if (i > 60) and not fallbackSent and not eventSent and not RecoveryJournalExists() then begin
           fallbackSent := PostMessage(h, $0010, 0, 0);
           Log('Requested legacy graceful close after waiting for acknowledgement.');
-        end;
-      end else if not eventSent then begin
-        signal := OpenEvent(2, False, 'SingularityDesktop.UpdateRequest.v2');
-        if signal <> 0 then begin
-          eventSent := SetEvent(signal); CloseHandle(signal);
-          if eventSent then Log('Signaled update event while settings window was not yet available.');
         end;
       end;
       Sleep(250);

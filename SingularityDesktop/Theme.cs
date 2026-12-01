@@ -11,7 +11,7 @@ internal static class Theme {
  internal static void DarkHandle(Control c){if(SystemInformation.HighContrast)return;try{SetWindowTheme(c.Handle,"DarkMode_Explorer",null);if(c is Form){int yes=1;if(DwmSetWindowAttribute(c.Handle,20,ref yes,4)!=0)DwmSetWindowAttribute(c.Handle,19,ref yes,4);}}catch{}}
  internal static void Apply(Control root){
   if(SystemInformation.HighContrast){ContextHelp.AttachTree(root);return;}
-  ContextHelp.Attach(root);
+  ContextHelp.Attach(root);if(root is Form)ContextHelp.AttachTree(root);
   if(root is Form||root is DarkFlowPanel||root is NumericUpDown||root is CheckBox||root is ComboBox||root is RichTextBox){if(root.IsHandleCreated)DarkHandle(root);else root.HandleCreated+=HandleCreated;}
   if(root is Form){root.BackColor=Background;root.ForeColor=Text;}
   if(root is FlowLayoutPanel||root is TableLayoutPanel||root is Panel){if(root.BackColor!=Color.Transparent&&root.BackColor!=Background)root.BackColor=Surface;}
@@ -66,7 +66,7 @@ internal sealed class DarkButton:Button {
   var bg=!Enabled?Theme.Surface:black?Color.Black:Selected?Color.FromArgb(62,50,34):accent?(down?Color.FromArgb(186,144,82):hover?Color.FromArgb(242,205,142):Theme.Gold):down?Theme.Background:hover?Color.FromArgb(48,53,63):Theme.Field;
   using var path=Theme.Rounded(new RectangleF(1,1,Width-3,Height-3),11);using var brush=new SolidBrush(bg);g.FillPath(brush,path);
   using var border=new Pen(Focused||Selected?Theme.Gold:black?Color.FromArgb(71,73,79):accent?bg:Theme.Line);g.DrawPath(border,path);
-  var color=!Enabled?Theme.Muted:accent?Theme.Background:Theme.Text;
+  var color=!Enabled?Theme.Muted:accent?Theme.Background:Name=="CheckForUpdates"?ForeColor:Theme.Text;
   var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix;
   flags|=TextAlign==ContentAlignment.MiddleLeft?TextFormatFlags.Left:TextFormatFlags.HorizontalCenter;
   TextRenderer.DrawText(g,Text,Font,Text=="×"?ClientRectangle:new Rectangle(10,0,Math.Max(1,Width-20),Height),color,flags|TextFormatFlags.NoPadding);
