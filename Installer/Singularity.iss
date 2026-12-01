@@ -1,4 +1,4 @@
-#define AppName "Singularity Desktop"
+#define AppName "Singularity Interactive Desktop"
 #ifndef AppVersion
 #define AppVersion "1.0.0"
 #endif
@@ -37,16 +37,17 @@ WizardStyle=modern dark
 WizardBackColor=#1a1d23
 WizardImageFile=wizard-hero.png
 WizardSmallImageFile=wizard-mark.png
-WizardImageBackColor=#121418
-WizardSmallImageBackColor=#1a1d23
+WizardImageBackColor=#000000
+WizardSmallImageBackColor=#000000
 DisableWelcomePage=no
 RestartApplications=no
 CloseApplications=no
 [Files]
-Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Bootstrapper}"; DestName: "MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
-Source: "..\StartupLauncher\SingularityStartup.exe"; Flags: dontcopy
-Source: "..\StartupLauncher\SingularityStartupSetup.exe"; Flags: dontcopy
+Source: "..\StartupLauncher\SingularityStartup.exe"; Flags: dontcopy nocompression
+Source: "..\StartupLauncher\SingularityStartupSetup.exe"; Flags: dontcopy nocompression
+Source: "wizard-mark.png"; Flags: dontcopy nocompression
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Icons]
@@ -65,7 +66,10 @@ var
   ResumeRunning, ResumeHidden, WasClosed, Resumed: Boolean;
   StartupPage: TInputOptionWizardPage;
   StartupOverride: String;
-  StartupApplied: Boolean;
+  StartupApplied, StartupServiceReady, UpdatePreview: Boolean;
+  ProgressWindow: TSetupForm;
+  ProgressStage, ProgressDetail, ProgressPercent: TNewStaticText;
+  ProgressTrack, ProgressFill: TPanel;
 function IsWindowVisible(h: HWND): Boolean;
   external 'IsWindowVisible@user32.dll stdcall';
 function FindWindowNative(cls: Integer; title: String): HWND;
@@ -84,6 +88,74 @@ function WaitForSingleObject(h: THandle; timeout: Cardinal): Cardinal;
   external 'WaitForSingleObject@kernel32.dll stdcall';
 function QueryFullProcessImageName(h: THandle; flags: Cardinal; buffer: String; var chars: Cardinal): Boolean;
   external 'QueryFullProcessImageNameW@kernel32.dll stdcall';
+procedure ShowUpdateProgress();
+var logo: TBitmapImage; title, subtitle, footer: TNewStaticText;
+begin
+  if ProgressWindow <> nil then exit;
+  ProgressWindow := CreateCustomForm(540, 270, False, False);
+  ProgressWindow.Caption := 'Singularity Interactive Desktop | Update';
+  ProgressWindow.BorderStyle := bsDialog;
+  ProgressWindow.BorderIcons := [];
+  ProgressWindow.Position := poScreenCenter;
+  ExtractTemporaryFile('wizard-mark.png');
+  logo := TBitmapImage.Create(ProgressWindow);
+  logo.Parent := ProgressWindow; logo.SetBounds(ScaleX(24), ScaleY(22), ScaleX(64), ScaleY(64));
+  logo.PngImage.LoadFromFile(ExpandConstant('{tmp}\wizard-mark.png'));
+  logo.Stretch := True;
+  title := TNewStaticText.Create(ProgressWindow); title.Parent := ProgressWindow;
+  title.SetBounds(ScaleX(104), ScaleY(23), ScaleX(410), ScaleY(30)); title.Font.Size := 15;
+  title.Font.Style := [fsBold]; title.Caption := 'Singularity Interactive Desktop';
+  subtitle := TNewStaticText.Create(ProgressWindow); subtitle.Parent := ProgressWindow;
+  subtitle.SetBounds(ScaleX(106), ScaleY(52), ScaleX(410), ScaleY(22));
+  subtitle.Caption := 'Version {#AppVersion}  |  MTSK Studio';
+  ProgressStage := TNewStaticText.Create(ProgressWindow); ProgressStage.Parent := ProgressWindow;
+  ProgressStage.SetBounds(ScaleX(26), ScaleY(96), ScaleX(485), ScaleY(24));
+  ProgressStage.Font.Style := [fsBold]; ProgressStage.Caption := 'Preparing update';
+  ProgressDetail := TNewStaticText.Create(ProgressWindow); ProgressDetail.Parent := ProgressWindow;
+  ProgressDetail.AutoSize := False; ProgressDetail.WordWrap := True;
+  ProgressDetail.SetBounds(ScaleX(26), ScaleY(122), ScaleX(487), ScaleY(40));
+  ProgressDetail.Caption := 'Your settings will be preserved.';
+  ProgressTrack := TPanel.Create(ProgressWindow); ProgressTrack.Parent := ProgressWindow;
+  ProgressTrack.StyleElements := []; ProgressTrack.BevelOuter := bvNone;
+  ProgressTrack.Color := StrToColor('#3b3d42');
+  ProgressTrack.SetBounds(ScaleX(26), ScaleY(174), ScaleX(488), ScaleY(8));
+  ProgressFill := TPanel.Create(ProgressWindow); ProgressFill.Parent := ProgressTrack;
+  ProgressFill.StyleElements := []; ProgressFill.BevelOuter := bvNone;
+  ProgressFill.Color := StrToColor('#d4ac68');
+  ProgressFill.SetBounds(0, 0, 0, ProgressTrack.Height);
+  ProgressPercent := TNewStaticText.Create(ProgressWindow); ProgressPercent.Parent := ProgressWindow;
+  ProgressPercent.SetBounds(ScaleX(26), ScaleY(192), ScaleX(485), ScaleY(19));
+  ProgressPercent.Caption := 'Preparing';
+  footer := TNewStaticText.Create(ProgressWindow); footer.Parent := ProgressWindow;
+  footer.SetBounds(ScaleX(26), ScaleY(218), ScaleX(490), ScaleY(18));
+  footer.Caption := 'Singularity will restart automatically.';
+  ProgressWindow.Show;
+  ProgressWindow.Update;
+end;
+procedure UpdateStage(const title, detail: String; percent: Integer);
+begin
+  if ProgressWindow <> nil then begin
+    ProgressStage.Caption := title; ProgressDetail.Caption := detail;
+    if percent >= 0 then begin
+      ProgressFill.Width := (ProgressTrack.Width * percent) div 100;
+      ProgressPercent.Caption := IntToStr(percent) + '%';
+    end else begin
+      ProgressFill.Width := 0; ProgressPercent.Caption := 'Preparing';
+    end;
+    ProgressWindow.Update;
+  end;
+  Log('Update stage: ' + title);
+end;
+procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
+var percent: Integer;
+begin
+  if (ProgressWindow <> nil) and (MaxProgress > 0) then begin
+    percent := (CurProgress * 100) div MaxProgress;
+    ProgressFill.Width := (ProgressTrack.Width * percent) div 100;
+    ProgressPercent.Caption := IntToStr(percent) + '%';
+    ProgressWindow.Update;
+  end;
+end;
 procedure InitializeWizard();
 begin
   StartupPage := CreateInputOptionPage(wpSelectTasks, 'Start with Windows',
@@ -97,6 +169,20 @@ begin
   else if FileExists(ExpandConstant('{localappdata}\Programs\Singularity Interactive Desktop\SingularityDesktop.exe')) then StartupPage.SelectedValueIndex := 1
   else StartupPage.SelectedValueIndex := 0;
   StartupOverride := Lowercase(ExpandConstant('{param:STARTUP|}'));
+#ifdef PreviewOnly
+  UpdatePreview := True;
+#else
+  UpdatePreview := False;
+#endif
+end;
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if UpdatePreview and (CurPageID = wpWelcome) then begin
+    ShowUpdateProgress();
+    UpdateStage('Installing update', 'Replacing application files. Your settings are preserved.', 58);
+    ProgressWindow.Hide; ProgressWindow.BorderIcons := [biSystemMenu]; ProgressWindow.ShowModal;
+    Abort;
+  end;
 end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
@@ -119,6 +205,7 @@ begin
     end;
   end;
   ExtractTemporaryFile('SingularityStartupSetup.exe');
+  UpdateStage('Administrator approval', 'Approve the Windows prompt to update the startup service. Singularity is still running.', -1);
   if ShellExec('runas', ExpandConstant('{tmp}\SingularityStartupSetup.exe'), '--install', '', SW_HIDE, ewWaitUntilTerminated, code) and (code = 0) then begin
     Result := Exec(helper, '--status', '', SW_HIDE, ewWaitUntilTerminated, code) and (code = 0);
   end;
@@ -214,7 +301,7 @@ begin
           closeMsg := RegisterWindowMessage('SingularityDesktop.GracefulUpdate.v1');
           if not GetVersionNumbersString(ExpandConstant('{app}\SingularityDesktop.exe'), version) then version := '';
           if (version = '') or (Pos('1.0.0', version) = 1) then closeMsg := $0010;
-          sent := PostMessage(h, closeMsg, 0, 0) or eventSent;
+          if eventSent then sent := True else sent := PostMessage(h, closeMsg, 0, 0);
           Log('Shutdown message sent: ' + IntToStr(Ord(sent)));
         end;
         if (i > 60) and not fallbackSent and not eventSent and not RecoveryJournalExists() then begin
@@ -232,9 +319,11 @@ begin
 end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then UpdateStage('Installing update', 'Replacing application files. Your settings are preserved.', 0);
   if CurStep = ssPostInstall then begin
-    if not EnsureStartupService() then begin
-      if not WizardSilent() then MsgBox('High-priority startup could not be installed. Windows administrator approval is required. The existing logon fallback remains available; reinstall to enable high-priority startup.', mbError, MB_OK);
+    UpdateStage('Finishing installation', 'Restoring your desktop and starting Singularity.', 100);
+    if not StartupServiceReady then begin
+      if not WizardSilent() then MsgBox('High-priority startup could not be installed. The existing logon fallback remains available.', mbError, MB_OK);
     end;
     ApplyStartupChoice(); ResumePrevious();
   end;
@@ -242,6 +331,7 @@ end;
 procedure DeinitializeSetup();
 begin
   ResumePrevious();
+  if ProgressWindow <> nil then begin ProgressWindow.Free; ProgressWindow := nil; end;
 end;
 function HasWebView(): Boolean;
 var version: String;
@@ -255,6 +345,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var code: Integer; oldMS, oldLS, newMS, newLS: Cardinal; v: String;
 begin
   Result := '';
+  if UpdatePreview then begin Result := 'This installer preview cannot install files.'; exit; end;
   if GetVersionNumbers(ExpandConstant('{app}\SingularityDesktop.exe'), oldMS, oldLS) then begin
     if not GetVersionNumbers(ExpandConstant('{srcexe}'), newMS, newLS) then begin Result := 'Setup version could not be verified.'; exit; end;
     if ((oldMS > newMS) or ((oldMS = newMS) and (oldLS > newLS))) and
@@ -266,6 +357,7 @@ begin
       Result := 'A newer Singularity version (' + v + ') is installed. Downgrades are blocked to protect your settings.'; exit;
     end;
   end;
+  if WizardSilent() and FileExists(ExpandConstant('{app}\SingularityDesktop.exe')) then ShowUpdateProgress();
   if not HasWebView() then begin
     ExtractTemporaryFile('MicrosoftEdgeWebview2Setup.exe');
     if not Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, code) then begin
@@ -273,7 +365,17 @@ begin
     end;
     if (code <> 0) or not HasWebView() then Result := 'Microsoft WebView2 Runtime could not be installed. Check your internet connection and retry.';
   end;
-  if Result = '' then Result := StopRunningApp();
+  if Result <> '' then exit;
+
+  UpdateStage('Preparing update', 'Checking the startup service before closing Singularity.', -1);
+  StartupServiceReady := EnsureStartupService();
+  if not StartupServiceReady and FileExists(ExpandConstant('{app}\SingularityDesktop.exe')) then begin
+    Result := 'The startup service could not be updated. Your current Singularity installation is unchanged. Approve the administrator prompt and retry.';
+    if ProgressWindow <> nil then MsgBox(Result, mbError, MB_OK);
+    exit;
+  end;
+  UpdateStage('Preparing desktop', 'Saving settings and safely closing the previous version.', -1);
+  Result := StopRunningApp();
 end;
 function InitializeUninstall(): Boolean;
 var code: Integer; exe: String;

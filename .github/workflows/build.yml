@@ -89,7 +89,17 @@ jobs:
           test -s release-assets/Singularity-Setup.exe
           test -s release-assets/SHA256SUMS.txt
           python3 -c 'import pathlib,re,hashlib; p=pathlib.Path("release-assets"); m=re.fullmatch(r"([A-Fa-f0-9]{64})[ \t]+\*?Singularity-Setup\.exe\s*", (p/"SHA256SUMS.txt").read_text()); assert m and hashlib.file_digest((p/"Singularity-Setup.exe").open("rb"),"sha256").hexdigest()==m[1].lower()'
-          gh release create "$TAG" release-assets/Singularity-Setup.exe release-assets/SHA256SUMS.txt --verify-tag --draft --title "Singularity Desktop $TAG" --notes-file "$notes"
+          if gh release view "$TAG" --json databaseId >/dev/null 2>&1; then
+            # Update the existing release in place. Keep its identity, tag and download URLs.
+            gh release view "$TAG" --json isImmutable --jq '.isImmutable' | grep -qx false
+            gh release upload "$TAG" release-assets/Singularity-Setup.exe release-assets/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --notes-file "$notes"
+          else
+            gh release create "$TAG" release-assets/Singularity-Setup.exe release-assets/SHA256SUMS.txt --verify-tag --draft --title "Singularity Interactive Desktop $TAG" --notes-file "$notes"
+          fi
+          expected="$(sha256sum release-assets/Singularity-Setup.exe | cut -d ' ' -f1)"
+          actual="$(gh release view "$TAG" --json assets --jq '.assets[] | select(.name == "Singularity-Setup.exe") | .digest')"
+          test "$actual" = "sha256:$expected"
           gh release view "$TAG" --json assets --jq '.assets[].name' | sort > uploaded.txt
           printf 'SHA256SUMS.txt\nSingularity-Setup.exe\n' | diff - uploaded.txt
           gh release edit "$TAG" --draft=false --latest

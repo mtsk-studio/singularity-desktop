@@ -125,7 +125,7 @@ internal sealed class UpdateController:IDisposable {
    Status("Installing update...",false);
    var installRoot=Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
    var psi=new ProcessStartInfo(path){UseShellExecute=false,WorkingDirectory=directory};
-   foreach(var arg in new[]{"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-","/DIR="+installRoot})psi.ArgumentList.Add(arg);
+   foreach(var arg in new[]{"/SILENT","/NORESTART","/SP-","/DIR="+installRoot})psi.ArgumentList.Add(arg);
    installerProcess=Process.Start(psi)??throw new IOException("Installer could not start.");
    installing=true;report("Verified update downloaded; installer launched: "+release.Version.ToString(3));
    // Installer cooperatively closes this application, preserves settings and restarts it.
