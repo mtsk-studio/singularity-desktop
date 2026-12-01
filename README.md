@@ -22,7 +22,7 @@ Transform Windows into an interactive cosmic environment with cinematic black-ho
 <p align="center">
   <a href="https://github.com/mtsk-studio/singularity-desktop/actions/workflows/build.yml"><img alt="Windows build" src="https://github.com/mtsk-studio/singularity-desktop/actions/workflows/build.yml/badge.svg"></a>
   <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mtsk-studio/singularity-desktop?style=flat-square&color=b98b43"></a>
-  <a href="https://github.com/mtsk-studio/singularity-desktop/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/mtsk-studio/singularity-desktop/v1.0.0/Singularity-Setup.exe?style=flat-square&color=b98b43"></a>
+  <a href="https://github.com/mtsk-studio/singularity-desktop/releases"><img alt="Total installer downloads" src="https://img.shields.io/github/downloads/mtsk-studio/singularity-desktop/Singularity-Setup.exe?label=installer%20downloads&displayAssetName=false&style=flat-square&color=b98b43"></a>
   <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-b98b43?style=flat-square">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-b98b43?style=flat-square"></a>
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-b98b43?style=flat-square">
