@@ -49,7 +49,7 @@ internal sealed class VideoWindow : Form
     void Initialize()
     {
         MFStartup().CheckError();mf=true;
-        D3D11CreateDevice(IntPtr.Zero,DriverType.Hardware,DeviceCreationFlags.BgraSupport|DeviceCreationFlags.VideoSupport,
+        D3D11CreateDevice(IntPtr.Zero,Environment.GetEnvironmentVariable("SINGULARITY_WARP_TEST")=="1"?DriverType.Warp:DriverType.Hardware,DeviceCreationFlags.BgraSupport|(Environment.GetEnvironmentVariable("SINGULARITY_WARP_TEST")=="1"?DeviceCreationFlags.None:DeviceCreationFlags.VideoSupport),
             new[]{FeatureLevel.Level_11_1,FeatureLevel.Level_11_0},out ID3D11Device created,out FeatureLevel level,out ID3D11DeviceContext ctx).CheckError();
         device=created;context=ctx;
         using(var mt=device.QueryInterface<ID3D11Multithread>())mt.SetMultithreadProtected(true);
@@ -145,6 +145,10 @@ internal static class Program
 {
     [STAThread] static int Main(string[] args)
     {
+        if(args.Length==3&&args[0]=="--tiled-test")return TiledSmoke.Run(Path.GetFullPath(args[1]),int.Parse(args[2]));
+        if(args.Length==2&&args[0]=="--cinematic-test")return CinematicSmoke.Run(Path.GetFullPath(args[1]));
+        if(args.Length==2&&args[0]=="--effects-test")return EffectSmoke.Run(Path.GetFullPath(args[1]));
+        if(args.Length==2&&args[0]=="--icon-test")return IconPathSmoke.Run(args[1]);
         if(args.Length==2&&args[0]=="--matter-test")return MatterSmoke.Run(args[1]);
         if(args.Length==2&&args[0]=="--rock-test")return RockFieldSmoke.Run(args[1]);
         if(args.Length==2&&args[0]=="--space-asset-test")return SpaceAssetSmoke.Run(args[1]);

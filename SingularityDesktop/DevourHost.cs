@@ -9,6 +9,7 @@ namespace SingularityDesktop;
 
 internal sealed class DevourHost:Form {
  WebView2 web=new(){Dock=DockStyle.Fill,DefaultBackgroundColor=Color.Black};
+ NativeDevourSurface? native;bool disableNative;
  readonly System.Windows.Forms.Timer guard=new(){Interval=200};
  DevourMuteLease? muteLease; Func<string?,Task>? returnRocks;string? returnedRocks,frontRocks;bool finishingRocks;RockDepthOverlay? rockDepth;RockWindowCoverage.Window[] rockWindows=[];Func<Task>? unpinRocks;bool suppressRocks;
  readonly Action<string> report;
@@ -58,6 +59,7 @@ internal sealed class DevourHost:Form {
  public async Task InitializeAsync(){
   if(initializing||configured||disposed)return;initializing=true;retryRendererAt=Environment.TickCount64+15000;
   try{
+   if(!disableNative&&File.Exists(Path.Combine(AppContext.BaseDirectory,"native-cinematic-trial.enabled"))){native=new NativeDevourSurface(msg=>{try{MessageReceived(msg);}catch(Exception ex){End("Native Devour message failure: "+ex.Message);}});Controls.Remove(web);Controls.Add(native);configured=true;ready=true;phase="idle";Hide();report("Native Devour renderer ready.");return;}
    Show();var env=await RendererEnvironment.Create("auto",testMode);
    if(disposed)return;await web.EnsureCoreWebView2Async(env);if(disposed)return;
    var core=web.CoreWebView2;core.IsMuted=false;core.Settings.AreDefaultContextMenusEnabled=false;core.Settings.AreDevToolsEnabled=false;core.Settings.AreBrowserAcceleratorKeysEnabled=false;core.Settings.IsStatusBarEnabled=false;
@@ -79,16 +81,17 @@ internal sealed class DevourHost:Form {
  }
  void RecreateRenderer(){
   if(disposed||initializing)return;ready=false;configured=false;phase="loading";retryRendererAt=Environment.TickCount64+3000;Hide();
+  if(native!=null){Controls.Remove(native);native.Dispose();native=null;}
   var previous=web;Controls.Remove(previous);previous.Dispose();web=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=Color.Black};Controls.Add(web);_=InitializeAsync();
  }
  internal void AuditRecreateRenderer(){if(!testMode)throw new InvalidOperationException();End("Isolated browser restart.");RecreateRenderer();}
 
- void Send(object q)=>web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(q));
+ void Send(object q){if(native!=null)native.Receive(JsonSerializer.SerializeToElement(q));else web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(q));}
  void MessageReceived(string msg){
   if(msg=="ready"){ready=true;phase="idle";Hide();RendererEnvironment.Memory(web.CoreWebView2,true);report("Devour renderer ready.");return;}
-  if(msg.StartsWith("error:")){End("Devour: "+msg);return;}
+  if(msg.StartsWith("error:")){End("Devour: "+msg);if(native!=null){disableNative=true;RecreateRenderer();}return;}
   if(msg.StartsWith("prepared:")&&phase=="preparing"){
-   phase="absorb";deadline=clock.Elapsed.TotalSeconds+(shutdownIntent==ShutdownIntent.None?12/(sessionSpeed/100.0):shutdownSeconds)+5;if(!testMode){Bounds=originalScreen;TopMost=true;Show();Activate();BringToFront();web.Focus();if(!OwnsForeground){SetForegroundWindow(Handle);web.Focus();if(!OwnsForeground){End("Devour cancelled: Windows denied overlay activation.");return;}}}else Show();
+   phase="absorb";deadline=clock.Elapsed.TotalSeconds+(shutdownIntent==ShutdownIntent.None?12/(sessionSpeed/100.0):shutdownSeconds)+5;if(!testMode){Bounds=originalScreen;TopMost=true;Show();Activate();BringToFront();((Control?)native??web).Focus();if(!OwnsForeground){SetForegroundWindow(Handle);((Control?)native??web).Focus();if(!OwnsForeground){End("Devour cancelled: Windows denied overlay activation.");return;}}}else Show();
    Send(new{type="start"});if(nativeAudioRun){nativeAudio!.SetPhase("devour",sessionSpeed);report("Devour native absorption audio started.");}report("Devour absorbing: "+msg);changed();return;
   }
   if(msg=="void"&&phase=="absorb"){if(shutdownIntent!=ShutdownIntent.None){phase="shutdown-final";deadline=clock.Elapsed.TotalSeconds+10;int generation=captureGeneration;changed();_=BeginShutdownFinalAsync(generation);return;}phase="void";report("Devour complete. Devour shortcut or Escape restores.");changed();if(restorePending)Restore();else if(nativeAudioRun){nativeAudio!.SetPhase("void");report("Devour native spatial void audio started.");}return;}
@@ -104,7 +107,7 @@ internal sealed class DevourHost:Form {
   try{nativeAudio?.SetPhase("rebirth",sessionSpeed,sessionBlast);Send(new{type="shutdown-final"});}catch(Exception ex){End("Shutdown animation failed: "+ex.Message);}
  }
  public bool Begin(Config cfg,Func<bool,Task>? setHoleHidden=null,Rectangle? display=null,int? animationSpeed=null,int? blast=null,Func<Task<string?>>? takeRocks=null,Func<string?,Task>? restoreRocks=null,Func<Task>? unpin=null,Func<Task<string?>>? takeDisc=null,Func<Task<string?>>? takeMatter=null,ShutdownIntent intent=ShutdownIntent.None,int shutdownDuration=8,Action? onShutdown=null){
-  if(!Ready||Busy||!testMode&&windowsLocked)return false;RendererEnvironment.Memory(web.CoreWebView2,false);shutdownIntent=intent;shutdownSeconds=ShutdownDevour.Duration(shutdownDuration);shutdownCompleted=onShutdown;DismissRockDepth();frontRocks=null;unpinRocks=unpin;rockWindows=[];suppressRocks=false;sessionSpeed=Config.NormalizeDevourSpeed(animationSpeed??cfg.DevourSpeed);sessionBlast=(blast??cfg.DevourBlast)==2?2:1;restorePending=false;returnedRocks=null;returnRocks=restoreRocks;finishingRocks=false;priorForeground=Native.GetForegroundWindow();
+  if(!Ready||Busy||!testMode&&windowsLocked)return false;if(native==null)RendererEnvironment.Memory(web.CoreWebView2,false);shutdownIntent=intent;shutdownSeconds=ShutdownDevour.Duration(shutdownDuration);shutdownCompleted=onShutdown;DismissRockDepth();frontRocks=null;unpinRocks=unpin;rockWindows=[];suppressRocks=false;sessionSpeed=Config.NormalizeDevourSpeed(animationSpeed??cfg.DevourSpeed);sessionBlast=(blast??cfg.DevourBlast)==2?2:1;restorePending=false;returnedRocks=null;returnRocks=restoreRocks;finishingRocks=false;priorForeground=Native.GetForegroundWindow();
   var style=cfg.Style;var speed=cfg.PlaybackSpeed;var size=cfg.Size;var rotation=cfg.Rotation;var vibration=cfg.Vibration;var soundEnabled=cfg.SoundEnabled;var soundVolume=cfg.SoundVolume;currentSoundEnabled=soundEnabled;currentSoundVolume=soundVolume;nativeAudio?.Configure(soundEnabled,soundVolume);nativeAudioRun=nativeAudio?.Ready==true;
   originalScreen=display??Screen.PrimaryScreen!.Bounds;phase="preparing";deadline=clock.Elapsed.TotalSeconds+12;int generation=++captureGeneration;
   if(!testMode){try{muteLease=new DevourMuteLease();}catch(Exception ex){End("Devour could not safely mute background audio: "+ex.Message);return false;}}
@@ -114,6 +117,7 @@ internal sealed class DevourHost:Form {
  async Task PrepareAsync(int generation,string style,double size,int rotation,bool vibration,bool soundEnabled,int soundVolume,int speed,Func<bool,Task>? setHoleHidden,string palette,int temperature,int brightness,int glow,int contrast,int saturation,int hueShift,int discSpan,Func<Task<string?>>? takeRocks,Func<Task<string?>>? takeDisc,Func<Task<string?>>? takeMatter){
   try{
    if(generation!=captureGeneration||phase!="preparing")return;
+   if(native!=null&&soundEnabled&&!testMode&&!nativeAudioRun){for(int attempt=0;attempt<30&&nativeAudio?.Ready!=true;attempt++){await Task.Delay(100);if(generation!=captureGeneration||phase!="preparing")return;}nativeAudioRun=nativeAudio?.Ready==true;if(!nativeAudioRun)throw new IOException("Native audio device unavailable");}
    JsonElement? rockState=null,discState=null;var b=originalScreen;using var bmp=new Bitmap(b.Width,b.Height,PixelFormat.Format32bppRgb);
    if(testMode){using var g=Graphics.FromImage(bmp);g.Clear(Color.Black);using var brush=new SolidBrush(Color.SteelBlue);g.FillRectangle(brush,40,40,300,420);g.FillRectangle(brush,0,b.Height-45,b.Width,45);}
    else{
@@ -138,10 +142,9 @@ internal sealed class DevourHost:Form {
 
    }
    if(generation!=captureGeneration||phase!="preparing")return;
-   using var ms=new MemoryStream();bmp.Save(ms,ImageFormat.Png);
-   Send(new{type="prepare",practical=false,shutdown=shutdownIntent!=ShutdownIntent.None,shutdownMs=shutdownSeconds*1000,width=b.Width,height=b.Height,style,size,rotation,vibration,palette,temperature,brightness,glow,contrast,saturation,hueShift,discSpan,playbackSpeed=speed,devourSpeed=sessionSpeed,devourBlast=sessionBlast,soundEnabled=soundEnabled&&!testMode,nativeAudio=nativeAudioRun,soundVolume,foregroundCoversCenter=!testMode&&CoversCenter(priorForeground,b),foregroundHasLargeWindow=!testMode&&LargeForegroundWindow(priorForeground,b),cleanMatter=true,disc=discState,rocks=rockState,suppressRocks,rockWindows=RockWindowCoverage.Local(b,rockWindows),image="data:image/png;base64,"+Convert.ToBase64String(ms.ToArray())});
-   report("Devour offscreen clean matter captured (live black-hole visibility unchanged). Audio backend: "+(nativeAudioRun?"native stereo":"Web Audio fallback"));
-  }catch(Exception ex){if(generation==captureGeneration)End("Devour capture failed: "+ex.Message);}
+   var packet=new{type="prepare",practical=false,shutdown=shutdownIntent!=ShutdownIntent.None,shutdownMs=shutdownSeconds*1000,width=b.Width,height=b.Height,style,size,rotation,vibration,palette,temperature,brightness,glow,contrast,saturation,hueShift,discSpan,playbackSpeed=speed,devourSpeed=sessionSpeed,devourBlast=sessionBlast,soundEnabled=soundEnabled&&!testMode,nativeAudio=nativeAudioRun,soundVolume,foregroundCoversCenter=!testMode&&CoversCenter(priorForeground,b),foregroundHasLargeWindow=!testMode&&LargeForegroundWindow(priorForeground,b),cleanMatter=true,disc=discState,rocks=rockState,suppressRocks,rockWindows=RockWindowCoverage.Local(b,rockWindows)};if(native!=null)native.Prepare(JsonSerializer.SerializeToElement(packet),bmp);else{using var ms=new MemoryStream();bmp.Save(ms,ImageFormat.Png);var node=JsonNode.Parse(JsonSerializer.Serialize(packet))!.AsObject();node["image"]="data:image/png;base64,"+Convert.ToBase64String(ms.ToArray());Send(node);}
+   report("Devour offscreen clean matter captured (live black-hole visibility unchanged). Audio backend: "+(nativeAudioRun?"native stereo":testMode||!soundEnabled?"disabled (test or setting)":"Web Audio fallback"));
+  }catch(Exception ex){if(generation==captureGeneration){End("Devour capture failed: "+ex.Message);if(native!=null){disableNative=true;RecreateRenderer();}}}
  }
  internal void AuditPowerSignal(string signal){
   if(!testMode)throw new InvalidOperationException("Only isolated test host may inject events.");
@@ -194,13 +197,13 @@ internal sealed class DevourHost:Form {
  }
  public void End(string reason="Devour closed."){
   var release=returnRocks;returnRocks=null;returnedRocks=null;frontRocks=null;finishingRocks=false;if(release!=null)_=ReleaseRocksAsync(release);bool wasBusy=Busy;bool hadFocus=Native.GetForegroundWindow()==Handle;captureGeneration++;phase="idle";restorePending=false;shutdownIntent=ShutdownIntent.None;shutdownCompleted=null;nativeAudio?.SetPhase("idle");nativeAudioRun=false;
-  if(wasBusy&&!testMode&&hadFocus&&priorForeground!=IntPtr.Zero&&Native.IsWindow(priorForeground))SetForegroundWindow(priorForeground);try{if(web.CoreWebView2!=null)Send(new{type="clear"});}catch{}Hide();RendererEnvironment.Memory(web.CoreWebView2,true);TopMost=false;Bounds=new Rectangle(-10000,-10000,Screen.PrimaryScreen!.Bounds.Width,Screen.PrimaryScreen.Bounds.Height);ReleaseMute();
+  if(wasBusy&&!testMode&&hadFocus&&priorForeground!=IntPtr.Zero&&Native.IsWindow(priorForeground))SetForegroundWindow(priorForeground);try{if(native!=null||web.CoreWebView2!=null)Send(new{type="clear"});}catch{}Hide();if(native==null)RendererEnvironment.Memory(web.CoreWebView2,true);TopMost=false;Bounds=new Rectangle(-10000,-10000,Screen.PrimaryScreen!.Bounds.Width,Screen.PrimaryScreen.Bounds.Height);ReleaseMute();
   if(wasBusy){if(!testMode&&hadFocus&&priorForeground!=IntPtr.Zero&&Native.IsWindow(priorForeground)&&Native.GetForegroundWindow()!=priorForeground)SetForegroundWindow(priorForeground);priorForeground=IntPtr.Zero;report(reason);changed();}
  }
  async Task ReleaseRocksAsync(Func<string?,Task> release){try{await release(null);}catch(Exception ex){report("Rock release: "+ex.Message);}}
  protected override bool ProcessCmdKey(ref Message msg,Keys keyData){if(Busy){if((keyData==Keys.Escape)&&(msg.LParam.ToInt64()&(1L<<30))==0)RequestRestore();if(keyData==(Keys.Alt|Keys.F4)){End("Devour emergency exit.");return true;}return true;}return base.ProcessCmdKey(ref msg,keyData);}
  protected override void OnFormClosing(FormClosingEventArgs e){if(!disposed&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;End("Devour emergency exit.");return;}base.OnFormClosing(e);}
- protected override void Dispose(bool disposing){if(disposing&&!disposed){DismissRockDepth();End();disposed=true;ready=false;if(sessionNotifications){DevourModes.WTSUnRegisterSessionNotification(Handle);sessionNotifications=false;}if(displayNotification!=IntPtr.Zero){DevourModes.UnregisterPowerSettingNotification(displayNotification);displayNotification=IntPtr.Zero;}guard.Stop();guard.Dispose();nativeAudio?.Dispose();web.Dispose();}base.Dispose(disposing);}
+ protected override void Dispose(bool disposing){if(disposing&&!disposed){DismissRockDepth();End();disposed=true;ready=false;if(sessionNotifications){DevourModes.WTSUnRegisterSessionNotification(Handle);sessionNotifications=false;}if(displayNotification!=IntPtr.Zero){DevourModes.UnregisterPowerSettingNotification(displayNotification);displayNotification=IntPtr.Zero;}guard.Stop();guard.Dispose();nativeAudio?.Dispose();native?.Dispose();web.Dispose();}base.Dispose(disposing);}
 }
 
 

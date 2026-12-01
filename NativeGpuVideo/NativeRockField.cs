@@ -52,7 +52,7 @@ namespace Singularity.NativeGpuVideo
             rng = seed;
         }
 
-        internal IReadOnlyList<Rock> Items => items;
+        internal IReadOnlyList<Rock> Items => items; internal void RemoveWhere(Predicate<Rock> predicate)=>items.RemoveAll(predicate);
         internal int Spawned => spawned;
         internal int Captured => captured;
         internal int Absorbed => absorbed;

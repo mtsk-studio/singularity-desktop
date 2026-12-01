@@ -68,6 +68,7 @@ internal sealed class NativeStarRaster
         double u=Wrap(angle-rotation,Tau)*N/Tau;int i=Math.Min(N-1,(int)Math.Floor(u));double f=u-i;
         return (reg.Rad[i]+(reg.Rad[i+1]-reg.Rad[i])*f,reg.Length[i]+(reg.Length[i+1]-reg.Length[i])*f);
     }
+    internal double RegionRadius(bool top,double span,double angle,double rotation)=>Sample(GetRegion(top,span),angle,rotation).radius;
     Star Project(int i,bool isTop,double disk)
     {
         int j=i*4;double x=width/2d,y=height/2d,E=disk*(isTop?.127:.111),dx=positions[j]-x,dy=positions[j+1]-y,b=Math.Max(.001,H(dx,dy)),theta=Math.Atan2(dy,dx);

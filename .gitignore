@@ -35,3 +35,9 @@ Thumbs.db
 /DevelopmentResources/
 
 /Tests/
+
+# Local native-development output and agent drafts
+/publish-native-trial/
+/trial-backup-path.txt
+/native-trial-benchmark.json
+/NativeGpuVideo/codex-*.txt

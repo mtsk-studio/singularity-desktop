@@ -15,7 +15,7 @@ internal sealed class RockLayer:IDisposable
     readonly NativeRockField field=new(18731);
     readonly float[] constants=new float[4+32*4*2];
     readonly int w,h;
-    readonly RockSettings settings=new(10000,true,65,50,35,220/1080d,false,false);
+    RockSettings settings=new(10000,true,65,50,35,220/1080d,false,false);bool transferred;
     double lastTime=-1;
     internal RockLayer(ID3D11Device device,ID3D11DeviceContext context,string shaderRoot,int width,int height)
     {
@@ -31,13 +31,20 @@ internal sealed class RockLayer:IDisposable
         view=device.CreateShaderResourceView(atlas);
     }
     static double Smooth(double x){x=Math.Clamp(x,0,1);return x*x*(3-2*x);}
-    internal void Draw(double disk,double seconds)
+    internal void Apply(RockSettings settings)=>this.settings=settings;
+    internal string Snapshot(){transferred=true;return field.Snapshot();}
+    internal void Return(string? state){try{if(state!=null)field.Restore(state,w,h);}finally{transferred=false;}}
+    internal void Unpin(){foreach(var o in field.Items)o.Pinned=false;}
+    internal NativeRockField Field=>this.field;
+    internal void Draw(double disk,double seconds,bool hidden=false)
     {
         double dt=lastTime<0?0:Math.Clamp(seconds-lastTime,0,.1);lastTime=seconds;
-        field.Advance(w,h,settings,disk,dt);
-        constants[0]=w;constants[1]=h;constants[2]=(float)Math.Max(5,Math.Min(Math.Min(w,h)*.19,disk*.118));
+        if(!transferred)field.Advance(w,h,settings,disk,dt);if(hidden||!settings.SpaceDebris)return;DrawCurrent(disk,true);
+    }
+    internal void DrawCurrent(double disk,bool clipHorizon,HashSet<int>? only=null){
+        constants[0]=w;constants[1]=h;constants[2]=clipHorizon?(float)Math.Max(5,Math.Min(Math.Min(w,h)*.19,disk*.118)):0;
         int i=0;
-        foreach(var o in field.Items){
+        foreach(var o in field.Items){if(only!=null?!only.Contains(o.Id):o.Pinned)continue;
             double d=o.Size*o.Scale;if(d<.6)continue;
             double angle=o.Theta,stretch=1;
             if(o.State=="capture"&&o.Capture!=null){double u=Math.Clamp(o.Capture.T/o.Capture.Duration,0,1);stretch=1+1.6*Smooth((u-.22)/.6);angle=Math.Atan2(h/2d-o.Y,w/2d-o.X);}

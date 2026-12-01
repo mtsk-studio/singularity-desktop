@@ -151,7 +151,7 @@ sealed class Wallpaper:IDisposable {
  public Task UnpinDevourRocks()=>host.UnpinDevourRocks();
  public Wallpaper(Config c,Screen screen,bool primary,Action<string> report,Action<Wallpaper,long> arrival,Action<Wallpaper,string,bool> recover,Func<bool>? canWriteFallback=null){
   graphicsRecovery=recover;Config=c;AdapterKey=c.GpuAdapter;Device=screen.DeviceName;ResolvedAdapter=GraphicsAdapters.Resolve(AdapterKey,Device);Bounds=screen.Bounds;WorkingArea=screen.WorkingArea;
-  View=new(c,Bounds.Size,ResolvedAdapter);host=new StandaloneHost(report,id=>arrival(this,id),Device,Bounds,(why,balanced)=>graphicsRecovery(this,why,balanced),ResolvedAdapter,canWriteFallback);Publish();
+  View=new(c,Bounds.Size,ResolvedAdapter);host=File.Exists(Path.Combine(AppContext.BaseDirectory,"native-renderer-trial.enabled"))?new TrialWallpaperHost(report,id=>arrival(this,id),Device,Bounds,(why,balanced)=>graphicsRecovery(this,why,balanced),ResolvedAdapter,canWriteFallback):new StandaloneHost(report,id=>arrival(this,id),Device,Bounds,(why,balanced)=>graphicsRecovery(this,why,balanced),ResolvedAdapter,canWriteFallback);Publish();
   tick.Tick+=(s,e)=>{bool playing=View.Playing||View.Hold;if(playing||wasPlaying)Publish();wasPlaying=playing;};tick.Start();_=host.StartAsync();
  }
  public Point Local(Point p)=>new(p.X-Bounds.X,p.Y-Bounds.Y);
@@ -448,7 +448,7 @@ sealed class MainForm:Form {
   var edgeStarSpeedBar=Slider("Edge view star speed",0,300,cfg.EdgeStarSpeed,v=>cfg.EdgeStarSpeed=v,"%");
   var topSpeedBar=Slider("Top view disc speed",25,200,cfg.TopSpeed,v=>cfg.TopSpeed=v,"%");
   var edgeSpeedBar=Slider("Edge view light-bending speed",25,200,cfg.EdgeSpeed,v=>cfg.EdgeSpeed=v,"%");
-  Action<int>? openStudio=null;var visualStudio=ButtonFor("Visual customization…",()=>openStudio?.Invoke(0));side.Controls.Add(visualStudio);
+  Action<int>? openStudio=null;var visualStudio=ButtonFor("Visual customizationâ€¦",()=>openStudio?.Invoke(0));side.Controls.Add(visualStudio);
   side.Controls.Add(ButtonFor("Auto Align",()=>{dot.Stop();cfg.Align();RefreshRadius();Changed();cfg.Save();Report("Capture centered at 50% / 50%; radius unchanged: "+cfg.Radius+" px.");}));
   WireSlider(radiusBar);radiusBar.ValueChanged+=(s,e)=>{if(refresh)return;lastSliderChange=watch.Elapsed.TotalSeconds;cfg.Radius=radiusBar.Value;radiusLabel.Text="Effect radius  "+cfg.Radius+" px";Changed();};
 
@@ -551,12 +551,12 @@ sealed class MainForm:Form {
   var binSize=Slider("Recycle Bin icon size",0,150,cfg.RecycleArtworkSize,v=>{cfg.RecycleArtworkSize=v;nextRecycleSync=0;if(v<=50)recycleLayer.Hide();if(EffectsActive&&cfg.BlackHoleRecycleIcon&&!auditMode&&!binTimer.Enabled)binTimer.Start();},"%");
   void ScheduleBin(){nextRecycleSync=0;if(EffectsActive&&cfg.BlackHoleRecycleIcon&&!auditMode&&!binTimer.Enabled)binTimer.Start();}
   var binOffset=Slider("Logo horizontal offset",-100,100,cfg.RecycleArtworkOffset,v=>{cfg.RecycleArtworkOffset=v;ScheduleBin();},"%");
-  var binRotation=Slider("Logo rotation",0,360,cfg.RecycleArtworkRotation,v=>{cfg.RecycleArtworkRotation=v;ScheduleBin();},"°");
+  var binRotation=Slider("Logo rotation",0,360,cfg.RecycleArtworkRotation,v=>{cfg.RecycleArtworkRotation=v;ScheduleBin();},"Â°");
   side.Controls.Add(new Label{Text="0% = centered. Rotated and shifted artwork stays inside its slot.",AutoSize=false,Width=275,Height=40,ForeColor=Theme.Muted,Font=new Font("Segoe UI",9)});binOffset.Enabled=binRotation.Enabled=binCheck.Checked;binCheck.CheckedChanged+=(s,e)=>binOffset.Enabled=binRotation.Enabled=binCheck.Checked;
   cancelBinTimer=binTimer.Stop;binTimer.Tick+=(s,e)=>{binTimer.Stop();if(EffectsActive&&cfg.BlackHoleRecycleIcon)try{if(cfg.RecycleArtworkSize>50&&sliderDragging){binTimer.Start();return;}DesktopIntegration.SetRecycle(true,cfg.RecycleArtworkSize,cfg.RecycleArtworkOffset,cfg.RecycleArtworkRotation);}catch(Exception ex){Report("Recycle Bin artwork: "+ex.Message);}};Disposed+=(s,e)=>binTimer.Dispose();
   binSize.Enabled=binCheck.Checked;binCheck.CheckedChanged+=(s,e)=>binSize.Enabled=binCheck.Checked;
-  var binHelp=new Label{Text="0% minimum · 50% normal · 150% maximum",AutoSize=false,Width=275,Height=22,ForeColor=Color.FromArgb(172,177,186),Font=new Font("Segoe UI",8.5f),Margin=new Padding(0,0,0,6)};side.Controls.Add(binHelp);binHelp.AccessibleDescription="Above 50 percent, an independent transparent desktop widget uses the Windows Recycle Bin operations.";
-  side.Controls.Add(ButtonFor("Performance & Graphics…",()=>openStudio?.Invoke(1)));side.Controls.Add(ButtonFor("Display profiles…",()=>openStudio?.Invoke(2)));side.Controls.Add(ButtonFor("Presets…",()=>openStudio?.Invoke(3)));side.Controls.Add(startupCheck);
+  var binHelp=new Label{Text="0% minimum Â· 50% normal Â· 150% maximum",AutoSize=false,Width=275,Height=22,ForeColor=Color.FromArgb(172,177,186),Font=new Font("Segoe UI",8.5f),Margin=new Padding(0,0,0,6)};side.Controls.Add(binHelp);binHelp.AccessibleDescription="Above 50 percent, an independent transparent desktop widget uses the Windows Recycle Bin operations.";
+  side.Controls.Add(ButtonFor("Performance & Graphicsâ€¦",()=>openStudio?.Invoke(1)));side.Controls.Add(ButtonFor("Display profilesâ€¦",()=>openStudio?.Invoke(2)));side.Controls.Add(ButtonFor("Presetsâ€¦",()=>openStudio?.Invoke(3)));side.Controls.Add(startupCheck);
   var startupStatus=LabelFor("Windows startup status");startupStatus.MaximumSize=new Size(275,0);
   void RefreshStartupStatus(){startupStatus.Text=auditMode?"Windows startup status":!cfg.StartAtSignIn?"Startup not requested":DesktopIntegration.StartupAllowed?"Windows startup: allowed":"Windows startup: approval needed";}
   RefreshStartupStatus();startupCheck.CheckedChanged+=(s,e)=>RefreshStartupStatus();side.Controls.Add(startupStatus);
@@ -712,7 +712,7 @@ sealed class MainForm:Form {
    if(w==wallpaper&&baseline.Renderer==previousRenderer&&baseline.Quality==previousQuality&&baseline.GpuAdapter==previousAdapter){baseline.Renderer=w.Config.Renderer;baseline.Quality=w.Config.Quality;}
    else if(w!=wallpaper&&baseline.DisplayProfiles.TryGetValue(w.Device,out var bp)&&bp.Renderer==previousRenderer&&bp.Quality==previousQuality&&bp.GpuAdapter==previousAdapter){bp.Renderer=w.Config.Renderer;bp.Quality=w.Config.Quality;}
   }
-  cfg.Save();w.Publish();studioWindow?.ReflectRecovery(w.Device,w.Config.Renderer,w.Config.Quality,why);Report("Graphics safety recovery: "+w.Device+" → "+w.Config.Renderer+" / "+w.Config.Quality+". "+why);
+  cfg.Save();w.Publish();studioWindow?.ReflectRecovery(w.Device,w.Config.Renderer,w.Config.Quality,why);Report("Graphics safety recovery: "+w.Device+" â†’ "+w.Config.Renderer+" / "+w.Config.Quality+". "+why);
  }
  IEnumerable<Wallpaper> Surfaces(){if(wallpaper!=null)yield return wallpaper;foreach(var w in secondary.Values)yield return w;}
  Wallpaper? SurfaceAt(Point p)=>Surfaces().FirstOrDefault(w=>w.Bounds.Contains(p));
@@ -984,7 +984,7 @@ static class Program {
  DataRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Singularity","Settings");Directory.CreateDirectory(DataRoot);
  AppDomain.CurrentDomain.UnhandledException+=(s,e)=>LogUnhandled("Unhandled runtime failure",e.ExceptionObject as Exception);
  TaskScheduler.UnobservedTaskException+=(s,e)=>{LogUnhandled("Unobserved background task failure",e.Exception);e.SetObserved();};
- if(args.Contains("--startup"))LogUnhandled("Automatic startup: managed entry reached",null);ApplicationConfiguration.Initialize();if(args.Length==2&&args[0]=="--devour-mute-guard"){try{DevourMuteLease.RunGuard(args[1]);}catch{}return;}
+ if(args.Contains("--startup"))LogUnhandled("Automatic startup: managed entry reached",null);ApplicationConfiguration.Initialize();if(args.Length==2&&args[0]=="--audit-native-cinematic"){Environment.ExitCode=NativeDevourAudit.Run(args[1]);return;}if(args.Length==2&&args[0]=="--devour-mute-guard"){try{DevourMuteLease.RunGuard(args[1]);}catch{}return;}
  if(args.Length==2&&args[0]=="--recycle-widget-guard"){try{RecycleVisibilityLease.RunGuard(args[1]);}catch{}return;}
 if(args.Contains("--startup")){try{if(!DesktopIntegration.StartupAllowed||!Config.Load().StartAtSignIn){LogUnhandled("Automatic startup skipped: opt-in or Windows approval absent",null);return;}LogUnhandled("Automatic startup accepted",null);}catch(Exception ex){LogUnhandled("Automatic startup permission check failed",ex);return;}}
 if(!args.Contains("--after-update")&&!args.Contains("--after-update-hidden")&&!args.Contains("--uninstall-cleanup")&&!args.Contains("--configure-startup-on")&&!args.Contains("--configure-startup-off")&&Mutex.TryOpenExisting("SingularityDesktop-Setup-v1",out var setup)){setup.Dispose();return;}

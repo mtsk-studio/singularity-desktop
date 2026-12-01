@@ -7,12 +7,14 @@ cbuffer SceneParameters : register(b0) {
  float palette; float temperature; float glow; float starBrightness;
  float holeVisible; float procedural; float2 orbitOrigin;
  float2 orbitSize; float dust; float unused;
+ float2 holeOffset; float2 reserved;
 };
 Texture2D<float4> sourceImage:register(t0);
 Texture2D<float4> mediaMask:register(t1);
 Texture2D<float> stars:register(t2);
 Texture2D<float> orbitStars:register(t3);
 Texture2D<float4> nebula:register(t4);
+Texture2D<float4> bloomImage:register(t5);
 SamplerState linearClamp:register(s0);
 float4 VSMain(uint id:SV_VertexID):SV_Position {
  float2 p=float2((id<<1)&2,id&2);
@@ -57,7 +59,7 @@ float4 PSBackground(float4 pos:SV_Position):SV_Target {
 }
 float4 PSHole(float4 pos:SV_Position):SV_Target {
  if(holeVisible<.5)return float4(0,0,0,0);
- float2 p=pos.xy-screenSize*.5;
+ float2 p=pos.xy-screenSize*.5-holeOffset;
  float ca=cos(angle),sa=sin(angle);
  float2 local=float2(p.x*ca+p.y*sa,-p.x*sa+p.y*ca);
  local.x/=max(span,.01);
@@ -66,6 +68,24 @@ float4 PSHole(float4 pos:SV_Position):SV_Target {
  if(any(uv<0)||any(uv>1))return float4(0,0,0,0);
  float4 src=sourceImage.Sample(linearClamp,uv);
  float alpha=procedural>.5?src.a:mediaMask.Sample(linearClamp,uv).a;
- float3 c=procedural>.5?detail(src.rgb):detail(beforeBloom(src.rgb));
+ float3 base=procedural>.5?src.rgb:beforeBloom(src.rgb);if(procedural<.5&&glow>100)base=1-(1-base)*(1-saturate(bloomImage.Sample(linearClamp,uv).rgb*(glow-100)*.0085));float3 c=detail(base);
  return float4(c,alpha);
+}float3 sampleBloom(float2 uv,bool filter){float3 c=sourceImage.SampleLevel(linearClamp,uv,0).rgb;return filter?beforeBloom(c):c;}
+float4 blur(float4 pos,float2 axis,bool filter){
+ float2 uv=pos.xy/1440;float3 c=sampleBloom(uv,filter)*0.057112365;
+ c+=(sampleBloom(uv+axis*1.49234754,filter)+sampleBloom(uv-axis*1.49234754,filter))*0.111360729;
+ c+=(sampleBloom(uv+axis*3.48215045,filter)+sampleBloom(uv-axis*3.48215045,filter))*0.100610278;
+ c+=(sampleBloom(uv+axis*5.47196820,filter)+sampleBloom(uv-axis*5.47196820,filter))*0.083807069;
+ c+=(sampleBloom(uv+axis*7.46180923,filter)+sampleBloom(uv-axis*7.46180923,filter))*0.064364537;
+ c+=(sampleBloom(uv+axis*9.45168187,filter)+sampleBloom(uv-axis*9.45168187,filter))*0.045576382;
+ c+=(sampleBloom(uv+axis*11.44159437,filter)+sampleBloom(uv-axis*11.44159437,filter))*0.029754977;
+ c+=(sampleBloom(uv+axis*13.43155485,filter)+sampleBloom(uv-axis*13.43155485,filter))*0.017910395;
+ c+=(sampleBloom(uv+axis*15.42157126,filter)+sampleBloom(uv-axis*15.42157126,filter))*0.009939753;
+ c+=(sampleBloom(uv+axis*17.41165138,filter)+sampleBloom(uv-axis*17.41165138,filter))*0.005085924;
+ c+=(sampleBloom(uv+axis*19.40180277,filter)+sampleBloom(uv-axis*19.40180277,filter))*0.002399312;
+ c+=(sampleBloom(uv+axis*21.00000000,filter)+sampleBloom(uv-axis*21.00000000,filter))*0.000634461;
+ return float4(c,1);
 }
+float4 PSBlurX(float4 pos:SV_Position):SV_Target{return blur(pos,float2(1.0/1440,0),true);}
+float4 PSBlurY(float4 pos:SV_Position):SV_Target{return blur(pos,float2(0,1.0/1440),false);}
+float4 PSDetail(float4 pos:SV_Position):SV_Target{float4 c=sourceImage.Load(int3(int2(pos.xy),0));return float4(detail(c.rgb),c.a);}
