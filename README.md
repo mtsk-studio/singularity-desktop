@@ -62,27 +62,17 @@ Windows 10 (build 19041 or newer) and Windows 11 x64 are targeted, subject to Mi
 
 The installer is **unsigned**; Windows may display a security warning or refuse it under stricter policies. Verify the source and checksum; do not disable security protections.
 
-### Install with npm
+### Install with npx
 
-Requires Node.js 20+ on Windows x64. Choose either method below.
-
-**Option 1: Run directly with npx (recommended)**
+Requires Node.js 20+ on Windows x64. Run:
 
 ```powershell
 npx singularity-desktop
 ```
 
-**Option 2: Install the CLI globally with npm, then run it**
-
-```powershell
-npm install -g singularity-desktop
-singularity-desktop
-```
-
-Both methods download the official versioned Windows installer, verify its SHA-256 checksum, and open the setup wizard. Installing the npm CLI alone does not install the desktop application. Windows may request administrator approval during setup.
+This command downloads the official versioned Windows installer, verifies its SHA-256 checksum, and opens the setup wizard. Windows may request administrator approval during setup.
 
 [View the official npm package](https://www.npmjs.com/package/singularity-desktop)
-
 
 ### Quick controls
 
