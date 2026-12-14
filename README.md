@@ -1,7 +1,11 @@
 <p align="center">
-  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest">
-    <img src="docs/media/singularity-banner.png" width="100%" alt="Singularity — Interactive Desktop for Windows by MTSK Studio">
-  </a>
+  <img src="docs/media/app-icon-tilted.png" width="224" alt="Official Singularity application icon">
+</p>
+
+<h1 align="center">Singularity</h1>
+
+<p align="center">
+  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><img src="docs/media/singularity-banner-animated.webp" alt="Singularity  -  Interactive Desktop. Bring the gravity of a black hole to your Windows desktop." width="100%"></a>
 </p>
 
 <p align="center">
