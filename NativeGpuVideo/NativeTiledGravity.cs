@@ -25,7 +25,7 @@ internal sealed class NativeTiledGravity:IDisposable{
   output=dev.CreateTexture2D(new Texture2DDescription(Format.R8G8B8A8_UNorm,(uint)this.display,(uint)this.display,1,1,BindFlags.RenderTarget|BindFlags.ShaderResource));outView=dev.CreateShaderResourceView(output);outTarget=dev.CreateRenderTargetView(output);
   ctx.ClearRenderTargetView(outTarget,new Color4(0,0,0,0));
  }
- GravityParams Params(SceneSettings s,double phase,int size)=>new(){Width=size,Height=size,Top=s.Top?1:0,Clock=(float)phase,Temperature=s.Temperature,Brightness=s.Brightness/100f,Glow=s.Glow/100f,Activity=(float)s.GravityStrength,Steps=steps,Palette=s.PaletteId,DiscStyle=s.DiscStyleId,OrbitRows=8192};
+ GravityParams Params(SceneSettings s,double phase,int size)=>new(){Width=size,Height=size,Top=s.Top?1:0,Clock=(float)(phase%12),Temperature=s.Temperature,Brightness=s.Brightness/100f,Glow=s.Glow/100f,Activity=(float)s.GravityStrength,Steps=steps,Palette=s.PaletteId,DiscStyle=s.DiscStyleId,OrbitRows=8192};
  void Draw(ID3D11RenderTargetView rt,int size,int y,int h,in GravityParams p){
   ctx.PSSetShaderResource(0,null!);ctx.IASetInputLayout(null!);ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);ctx.VSSetShader(vs);ctx.PSSetShader(ps);ctx.PSSetShaderResource(0,table);ctx.PSSetConstantBuffer(0,cb);ctx.UpdateSubresource(in p,cb);ctx.OMSetBlendState(opaque);ctx.OMSetRenderTargets(rt);ctx.RSSetViewport(new Viewport(0,0,size,size));ctx.RSSetState(tiled);ctx.RSSetScissorRect(0,y,size,h);ctx.Draw(3,0);ctx.PSSetShaderResource(0,null!);ctx.OMSetRenderTargets((ID3D11RenderTargetView)null!);ctx.RSSetState(null!);
  }

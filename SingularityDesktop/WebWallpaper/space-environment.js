@@ -3,9 +3,9 @@
 window.SingularitySpace=(()=>{
  const tau=Math.PI*2,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},rnd=(i)=>{const x=Math.sin(i*127.1+311.7)*43758.5453123;return x-Math.floor(x)};
  const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
- const palette={original:[255,196,111],amber:[255,177,85],blue:[130,198,255],violet:[191,142,255],white:[230,235,255],red:[255,115,91]};
+ const palette={original:[255,196,111],amber:[255,177,85],blue:[130,198,255],aurora:[109,255,184],violet:[191,142,255],white:[230,235,255],red:[255,115,91]};
  const rgba=(c,a)=>'rgba('+c.map(Math.round).join(',')+','+clamp(a)+')';
- let atlas=null,cloud=null,volume=null,ember=null,volumeBlend=null;
+ let atlas=null,cloud=null,cloudPalette="",volume=null,ember=null,volumeBlend=null;
  function rocks(){
   if(atlas)return atlas;atlas=[];
   for(let j=0;j<16;j++){
@@ -23,10 +23,17 @@ window.SingularitySpace=(()=>{
    }g.putImageData(im,0,0);atlas.push(c);
   }return atlas;
  }
- function nebula(){
-  if(cloud)return cloud;const w=384,h=216;cloud=canvas(w,h);const g=cloud.getContext('2d'),im=g.createImageData(w,h);
+ function nebula(palette="original"){
+  if(cloud&&cloudPalette===palette)return cloud;
+  cloudPalette=palette;const w=384,h=216;cloud=canvas(w,h);const g=cloud.getContext('2d'),im=g.createImageData(w,h);
   const noise=(x,y,k)=>{const a=Math.floor(x),b=Math.floor(y),u=smooth(x-a),v=smooth(y-b),n=(i,j)=>rnd(i*217+j*379+k*101);return (n(a,b)*(1-u)+n(a+1,b)*u)*(1-v)+(n(a,b+1)*(1-u)+n(a+1,b+1)*u)*v};
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=x/w,v=y/h,a=u*9,b=v*6;let f=0,amp=.57,scale=1;for(let o=0;o<5;o++){f+=amp*noise(a*scale,b*scale,o+7);amp*=.49;scale*=2.03;}const band=Math.exp(-Math.pow((v-.57+.27*Math.sin(u*4.9+1.2))*3.7,2)),core=1-Math.exp(-Math.pow((u-.5)*4,2)-Math.pow((v-.5)*4,2)),m=clamp((f-.30)*2.3)*band*core;const k=(y*w+x)*4;im.data[k]=52+54*f;im.data[k+1]=52+42*f;im.data[k+2]=87+63*f;im.data[k+3]=Math.round(164*m);}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=x/w,v=y/h,a=u*9,b=v*6;let f=0,amp=.57,scale=1;for(let o=0;o<5;o++){f+=amp*noise(a*scale,b*scale,o+7);amp*=.49;scale*=2.03;}const band=Math.exp(-Math.pow((v-.57+.27*Math.sin(u*4.9+1.2))*3.7,2)),core=1-Math.exp(-Math.pow((u-.5)*4,2)-Math.pow((v-.5)*4,2)),m=clamp((f-.30)*2.3)*band*core;const k=(y*w+x)*4;im.data[k]=52+54*f;im.data[k+1]=52+42*f;im.data[k+2]=87+63*f;im.data[k+3]=Math.round(164*m);
+   if(palette==="violet"||palette==="aurora"){
+    const t=smooth(((palette==="violet"?u:1-u)-.18)/.64);
+    im.data[k]*=1.28-1.06*t;im.data[k+1]*=.50+.93*t;im.data[k+2]*=1.65-.63*t;
+   }else if(palette==="blue"){im.data[k]*=.5;im.data[k+1]*=1.12;im.data[k+2]*=1.34;}
+   else if(palette==="red"){im.data[k]*=1.75;im.data[k+1]*=.44;im.data[k+2]*=.65;}
+  }
   g.putImageData(im,0,0);return cloud;
  }
  function stats(s){
@@ -79,7 +86,7 @@ window.SingularitySpace=(()=>{
    if(!max){field.items=[];field.seeded=false;return;}
    if(!field.seeded){
     const still=stats(s).static||speed===0;
-    for(let i=0;i<max;i++)field.items.push(spawn(W,H,s,disk,still,!still));
+    for(let i=0;i<max;i++)field.items.push(spawn(W,H,s,disk,still||i%2===0,!still));
     field.seeded=true;field.next=field.clock+range(5,11);
    }
    if(mode==='normal'&&(stats(s).static||speed===0))return;
@@ -166,7 +173,7 @@ window.SingularitySpace=(()=>{
   const q=stats(s);if(field&&!q.rocks)field.advance(W,H,s,disk,0);if(!q.rocks&&!q.dust&&!s.realisticSpace)return q;
   if(q.static)seconds=0;
   g.save();
-  if(q.dust>0){g.globalAlpha=q.dust*.85;g.drawImage(nebula(),0,0,W,H);}
+  if(q.dust>0){g.globalAlpha=q.dust*.85;g.drawImage(nebula(s.palette),0,0,W,H);}
   if(s.realisticSpace&&q.density>0){
    // Sparse, thermally tinted distant highlights; the existing star count remains the master density.
    const n=Math.floor(44*q.density),colors=[[133,175,255],[255,211,162],[210,224,255]];
@@ -235,5 +242,6 @@ window.SingularitySpace=(()=>{
   g.restore();
  }
  function warmBlast(){rocks();emberSprite();return loadVolume().decode().catch(()=>{});}
- return {ambient,stats,rupture,warmBlast,createField};
+ function invalidateEnvironment(){cloud=null;atlas=null;}
+ return {ambient,stats,rupture,warmBlast,createField,invalidateEnvironment};
 })();

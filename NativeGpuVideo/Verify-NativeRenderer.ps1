@@ -1,4 +1,4 @@
-param([string]$Fxc,[switch]$SkipVideo)
+param([string]$Fxc,[switch]$SkipVideo,[switch]$ShadersOnly)
 $ErrorActionPreference='Stop'
 if(!$Fxc){
  $sdk=Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
@@ -22,6 +22,7 @@ foreach($stage in $stages){
  & $Fxc /nologo /WX /O3 /T $stage[1] /E $stage[2] /Fo (Join-Path $shaders $stage[3]) (Join-Path $shaders ($stage[0]+'.hlsl'))
  if($LASTEXITCODE){throw ('Shader compile failed: '+$stage[0]+' '+$stage[2])}
 }
+if($ShadersOnly){return}
 dotnet build (Join-Path $PSScriptRoot 'NativeGpuVideo.csproj') -c Release --nologo -warnaserror
 if($LASTEXITCODE){throw 'Native prototype build failed.'}
 $dll=Join-Path $PSScriptRoot 'bin\Release\net10.0-windows\NativeGpuVideo.dll'
@@ -46,6 +47,8 @@ try{
  if($LASTEXITCODE){throw 'Icon reference generation failed'}
  dotnet $dll --icon-test $icons
  if($LASTEXITCODE){throw 'Icon path comparison failed'}
+ dotnet $dll --environment-test $shaders $assets
+ if($LASTEXITCODE){throw 'Independent environment layer checks failed.'}
  foreach($case in '--gravity-test','--matter-test','--effects-test','--cinematic-test'){
   dotnet $dll $case $shaders
   if($LASTEXITCODE){throw ('GPU test failed: '+$case)}

@@ -16,33 +16,44 @@ uniform int steps,palette,discStyle;
 uniform highp sampler2D orbitTable;
 uniform float orbitRows;
 const float PI=3.14159265359;
+// Temperature is an artistic visible-light scale. Keep a white-hot inner
+// surface and progressively redder outer material before applying a palette.
 vec3 heat(float k){
- float t=clamp((k-2500.)/9500.,0.,1.);
- return mix(vec3(1.,.42,.10),vec3(.55,.76,1.),smoothstep(.08,.9,t));
+ vec3 warm=mix(vec3(1.,.22,.045),vec3(1.,.76,.43),smoothstep(1600.,4900.,k));
+ vec3 white=mix(warm,vec3(1.,.965,.915),smoothstep(4400.,6800.,k));
+ return mix(white,vec3(.63,.80,1.),smoothstep(6900.,12000.,k));
 }
 vec3 tint(float k){
- if(palette==1)return vec3(1.,.61,.21);
- if(palette==2)return vec3(.20,.57,1.);
- if(palette==3)return vec3(.70,.29,1.);
+ float f=smoothstep(.38,1.28,k/max(temperature,1.));
+ if(palette==1)return mix(vec3(.95,.25,.055),vec3(1.,.84,.49),f);
+ if(palette==2)return mix(vec3(.095,.28,.90),vec3(.81,.97,1.),f);
+ if(palette==3)return mix(vec3(.27,.075,.74),vec3(.96,.62,1.),f);
  if(palette==4)return vec3(.94,.97,1.);
  if(palette==5)return vec3(1.,.21,.12);
+ if(palette==6)return mix(vec3(.025,.47,.40),vec3(.68,1.,.75),f);
  return heat(k);
 }
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+// Differential rotation in the disc plane, shared by direct and lensed
+// images. Two overlapping ages limit shear without a visible clock reset.
+float eddies(float radius,float angle,float omega,float age){
+ float a=angle-omega*age;
+ vec2 unit=vec2(cos(a),sin(a));
+ vec2 p=unit*(radius*.36);
+ float warp=noise(p*1.65);
+ float r=radius+.53*(warp-.5);
+ float grain=noise(vec2(r*4.8+unit.y*1.7,p.x*.8+unit.y*2.));
+ float streak=noise(vec2(r*12.7+unit.x*2.8,p.y*1.3+unit.x));
+ return .38*warp+.41*grain+.21*streak;
+}
 float flow(float r,float ang){
- // One continuous signed angular phase. In Edge view the visible pattern is
- // advected along the projected disc, avoiding a mirrored center-outward drift
- // across the near and lensed far images. Top retains circular orbital motion.
- float phase=clock*.85;
- float a=ang-phase*pow(8./max(r,6.),.85);
- vec2 orbital=vec2(cos(a),sin(a))*r*.43;
- vec2 projected=vec2(r*cos(ang)*.43-phase,r*.25+sin(ang)*.42);
- vec2 p=mix(projected,orbital,top);
- float v=.56+.25*noise(p*1.4)+.13*noise(p*3.7)+.07*noise(p*8.3);
- float filament=.85+.15*sin(r*3.3+noise(p*.9)*6.+mix(p.x*.7,a*2.,top));
- if(discStyle==2){v=.39+.44*noise(p*2.)+.16*noise(p*6.5);filament=.76+.24*sin(r*4.+noise(p)*9.);}
- return v*filament;
+ float omega=.64*pow(8./r,1.5);
+ float t=fract(clock/12.);
+ float blend=smoothstep(0.,.5,abs(t-.5));
+ float v=mix(eddies(r,ang,omega,t*12.),eddies(r,ang,omega,fract(t+.5)*12.),blend);
+ float rings=noise(vec2(r*6.8,3.));
+ return max(.18,.91+(v-.5)*(discStyle==2?2.15:1.52)+.26*(rings-.5));
 }
 vec2 deriv(vec2 z){return vec2(z.y,-z.x+3.*z.x*z.x);}
 vec3 pos(vec3 e0,vec3 e1,float phi,float u){return (e0*cos(phi)+e1*sin(phi))/max(u,.00001);}
@@ -50,7 +61,7 @@ void main(){
  vec2 uv=(gl_FragCoord.xy-.5*resolution)/resolution.x*50.;
  float impact=length(uv);
  if(impact>24.8){frag=vec4(0.);return;}
- vec3 cam=normalize(mix(vec3(0.,.085,1.),vec3(0.,1.,.04),top));
+ vec3 cam=normalize(mix(vec3(0.,.085,1.),vec3(0.,1.,0.),top));
  vec3 right=vec3(1.,0.,0.),up=normalize(cross(cam,right));
  vec3 start=cam*64.+right*uv.x+up*uv.y,dir=-cam;
  vec3 e0=normalize(start),tangent=dir-e0*dot(dir,e0);
@@ -81,11 +92,13 @@ void main(){
   float t=clamp(previous.y/(previous.y-q.y),0.,1.);
   if(abs(previous.y-q.y)<.0000001)t=fract(sampleIndex);
   vec3 hit=mix(previous,q,t);float r=length(hit.xz);
-  if(r>5.7&&r<22.){
+  if(r>6.&&r<22.){
     float ang=atan(hit.z,hit.x);
     float outerLimit=discStyle==1?16.:discStyle==3?11.7:22.;
-    float inner=smoothstep(5.7,6.8,r),outer=1.-smoothstep(outerLimit*.78,outerLimit,r);
-    float emiss=pow(6.5/max(r,6.5),.75);
+    float inner=smoothstep(6.,6.68,r),outer=1.-smoothstep(outerLimit*.78,outerLimit,r);
+    // Thin-disc profile with the inner boundary at the Schwarzschild ISCO.
+    float profile=pow(8./r,.75)*pow(max(.00001,(1.-sqrt(6./r))/.134),.25);
+    float emiss=profile*profile;
     float bands=flow(r,ang);float turbulent=discStyle==3?.70:1.;
     if(palette==5){
      // Keep the entire lensed silhouette, including its upper/lower arcs,
@@ -95,20 +108,23 @@ void main(){
      float motion=radialInterior*screenInterior*smoothstep(7.3,9.5,impact)*(i==0?1.:0.);
      bands=mix(.73,bands,motion*.40);
     }
-    float velocity=sqrt(1./max(r-2.,1.));
-    float lineOfSight=dot(normalize(vec3(-hit.z,0.,hit.x)),cam);
-    float doppler=pow(clamp(1./(1.-velocity*lineOfSight),.64,1.8),2.4);
-    float energy=inner*outer*emiss*bands*turbulent*doppler;
-    float a=clamp(inner*outer*(.75+.23*emiss),0.,.96);
-    vec3 c=tint(temperature*pow(8./max(r,6.),.16))*energy*brightness*(1.+.12*activity);
-    c+=(palette==5?vec3(1.,.34,.23):vec3(1.,.83,.60))*pow(max(energy-.45,0.),2.)*.55;
+    // Frequency shift for circular emitters, approximating the camera at
+    // infinity. Projected angular momentum vanishes exactly in Top view.
+    float omega=1./(r*sqrt(r));
+    float shift=sqrt(1.-3./r)/max(.35,1.-uv.x*cam.z*omega);
+    float beam=shift*shift*shift;
+    float energy=inner*outer*emiss*bands*turbulent*beam*1.55;
+    float a=clamp(inner*outer*(.74+.25*emiss),0.,.99);
+    vec3 c=tint(temperature*profile*shift*1.30)*energy*brightness*(1.+.12*activity);
+    c+=vec3(1.,.91,.78)*max(energy-1.1,0.)*.12;
     col+=(1.-alpha)*a*c;alpha+=(1.-alpha)*a;
   }
  }
  // Narrow photon-ring enhancement; keep a sharply defined central shadow.
- float ringDistance=(impact-5.24)/.22;
- float ring=exp(-ringDistance*ringDistance)*(discStyle==3?.52:.25)*glow;
- float haloDistance=(impact-5.38)/.92;
+ float ringWidth=max(.079,38./resolution.x);
+ float ringDistance=(impact-5.215)/ringWidth;
+ float ring=exp(-ringDistance*ringDistance)*(discStyle==3?.68:.33)*glow;
+ float haloDistance=(impact-5.30)/.65;
  float halo=exp(-haloDistance*haloDistance)*.06*glow;
  float light=ring+halo;
  col+=tint(temperature)*light*(1.-alpha)*brightness;
@@ -131,9 +147,9 @@ void main(){
  vec3 rgb=vec3(1.)-exp(-max(col,vec3(0.))*1.55);
  frag=vec4(rgb/max(alpha,.001),alpha);
 }`;
-const orbitCache=new Map();
+// The active GPU lookup owns the samples after upload. Do not retain a CPU copy per tier.
 function orbitData(steps,rows){
- const key=steps+":"+rows;if(orbitCache.has(key))return orbitCache.get(key);
+
  const stride=steps+1,data=new Float32Array(stride*rows),d=5.9/steps;data.fill(-1);
  for(let i=0;i<rows;i++){
   const impact=Math.max(.00001,24.8*i/(rows-1)),len=Math.hypot(64,impact);
@@ -146,7 +162,7 @@ function orbitData(steps,rows){
    if(u<.015&&p<0)break;
   }
  }
- orbitCache.set(key,data);return data;
+ return data;
 }
 class GravityRenderer{
  constructor(canvas,onStatus=()=>{},testOptions={}){
@@ -254,10 +270,12 @@ class GravityRenderer{
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,steps+1,rows,0,gl.RED,gl.FLOAT,orbitData(steps,rows));
     if(gl.getError()!==gl.NO_ERROR)throw new Error("GPU orbit lookup allocation failed");
+    for(const previous of this.orbits.values())gl.deleteTexture(previous.tex);
+    this.orbits.clear();
     lookup={tex,rows};this.orbits.set(steps,lookup);
    }
    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,lookup.tex);gl.uniform1i(l.orbitTable,0);gl.uniform1f(l.orbitRows,lookup.rows);
-   gl.uniform2f(l.resolution,j.n,j.n);gl.uniform1f(l.top,v.style==="top"?1:0);gl.uniform1f(l.clock,Number(v.time)||0);gl.uniform1f(l.temperature,v.temperature||5500);gl.uniform1f(l.brightness,(v.brightness??100)/100);gl.uniform1f(l.glow,(v.glow??100)/100);gl.uniform1f(l.activity,v.activity||0);gl.uniform1i(l.steps,steps);gl.uniform1i(l.palette,Math.max(0,["original","amber","blue","violet","white","red"].indexOf(v.palette)));gl.uniform1i(l.discStyle,Math.max(0,["standard","thin","turbulent","photon"].indexOf(v.discStyle)));
+   gl.uniform2f(l.resolution,j.n,j.n);gl.uniform1f(l.top,v.style==="top"?1:0);gl.uniform1f(l.clock,(Number(v.time)||0)%12);gl.uniform1f(l.temperature,v.temperature||5500);gl.uniform1f(l.brightness,(v.brightness??100)/100);gl.uniform1f(l.glow,(v.glow??100)/100);gl.uniform1f(l.activity,v.activity||0);gl.uniform1i(l.steps,steps);gl.uniform1i(l.palette,Math.max(0,["original","amber","blue","violet","white","red","aurora"].indexOf(v.palette)));gl.uniform1i(l.discStyle,Math.max(0,["standard","thin","turbulent","photon"].indexOf(v.discStyle)));
    if(j.tiled){const h=Math.min(j.n-j.y,Math.max(1,Math.floor(this.tilePixels/j.n)));gl.enable(gl.SCISSOR_TEST);gl.scissor(0,j.y,j.n,h);j.y+=h;}
    else{gl.disable(gl.SCISSOR_TEST);this.actualResolution=j.n;this.actualTier=j.level;this.presentPending=true;}
    gl.drawArrays(gl.TRIANGLES,0,3);

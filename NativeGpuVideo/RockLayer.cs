@@ -25,10 +25,16 @@ internal sealed class RockLayer:IDisposable
         cb=device.CreateBuffer((uint)(constants.Length*4),BindFlags.ConstantBuffer);
         sampler=device.CreateSamplerState(new SamplerDescription(Filter.MinMagMipLinear,TextureAddressMode.Clamp,TextureAddressMode.Clamp,TextureAddressMode.Clamp));
         atlas=device.CreateTexture2D(new Texture2DDescription(Format.R8G8B8A8_UNorm,512,512,1,1,BindFlags.ShaderResource));
-        var sprites=NativeSpaceAssets.Rocks();var pixels=new uint[512*512];
+        RestoreAtlas();
+        view=device.CreateShaderResourceView(atlas);
+    }
+    internal void RestoreAtlas(){
+        context.PSSetShaderResource(0,null!);
+        var sprites=NativeSpaceAssets.Rocks();var pixels=System.Buffers.ArrayPool<uint>.Shared.Rent(512*512);
+        try {
         for(int i=0;i<sprites.Length;i++)for(int y=0;y<128;y++)Array.Copy(sprites[i],y*128,pixels,(i/4*128+y)*512+i%4*128,128);
         context.UpdateSubresource(pixels,atlas,0,512*4);
-        view=device.CreateShaderResourceView(atlas);
+        } finally { System.Buffers.ArrayPool<uint>.Shared.Return(pixels); }
     }
     static double Smooth(double x){x=Math.Clamp(x,0,1);return x*x*(3-2*x);}
     internal void Apply(RockSettings settings)=>this.settings=settings;

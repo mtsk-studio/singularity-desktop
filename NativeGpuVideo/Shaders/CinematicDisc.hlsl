@@ -19,7 +19,7 @@ float3 hueFilter(float3 c,float degrees){
 }
 float3 colorFilter(float3 c){
  if(kind>1.5)return saturate(c*brightness);
- float p=palette==2?172:palette==3?225:palette==5?-32:0;
+ float p=palette==2?172:palette==3?225:palette==5?-32:palette==6?115:0;
  float shift=p+clamp((temperature-5500)/6500,-1,1)*38;
  if(abs(shift)>.1)c=saturate(hueFilter(c,shift));
  if(palette==4)c=saturate(satFilter(c,.08));

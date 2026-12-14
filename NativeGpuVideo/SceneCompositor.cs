@@ -24,7 +24,8 @@ internal sealed class SceneCompositor:IDisposable
     readonly ID3D11VertexShader vertex;
     readonly ID3D11PixelShader backgroundShader,holeShader;
     readonly ID3D11BlendState opaque,alpha;NativeEffectBatch? distant;ID3D11Texture2D? bloomX,bloomY;ID3D11ShaderResourceView? bloomXView,bloomYView;ID3D11RenderTargetView? bloomXTarget,bloomYTarget;ID3D11PixelShader? blurX,blurY,detailShader;
-    readonly RockLayer rocks;
+    RockLayer? rocks;
+    RockLayer Rocks => rocks ??= new RockLayer(device,context,shaderRoot,width,height);
     readonly ID3D11Texture2D nebula,source,mask,background;
     readonly ID3D11ShaderResourceView nebulaView,sourceView,maskView,backgroundView;
     readonly ID3D11Buffer constants;
@@ -59,12 +60,13 @@ internal sealed class SceneCompositor:IDisposable
         background=device.CreateTexture2D(new Texture2DDescription(Format.R8_UNorm,(uint)width,(uint)height,1,1,BindFlags.ShaderResource));backgroundView=device.CreateShaderResourceView(background);
         raster=new NativeStarRaster(width,height);backgroundPixels=new byte[width*height];
         nebula=device.CreateTexture2D(new Texture2DDescription(Format.R8G8B8A8_UNorm,384,216,1,1,BindFlags.ShaderResource));context.UpdateSubresource(NativeSpaceAssets.Nebula(),nebula,0,384*4);nebulaView=device.CreateShaderResourceView(nebula);
-        rocks=new RockLayer(device,context,shaderRoot,width,height);
+
         Apply(initial);
     }
     internal SceneSettings Settings=>settings;
     internal void Apply(SceneSettings next)
     {
+        bloomDirty=true;
         bool styleChanged=!configured||next.Top!=settings.Top;
         if(styleChanged){
             context.PSSetShaderResource(1,null!);
@@ -79,7 +81,7 @@ internal sealed class SceneCompositor:IDisposable
         state.Contrast=Math.Clamp(next.Contrast,50,180)/100f;state.Saturation=Math.Clamp(next.Saturation,0,200)/100f;state.Hue=Math.Clamp(next.HueShift,-180,180);state.StarBrightness=Math.Clamp(next.StarBrightness,0,200)/100f;
         state.Dust=next.RealisticSpace?(float)(Math.Sqrt(Math.Clamp(next.Stars,0,10000)/10000d)*Math.Clamp(next.SpaceDust,0,100)/100d*.9*.85):0;
         state.HoleVisible=next.HoleEnabled&&!hidden?1:0;
-        rocks.Apply(next.Rocks);
+        if(next.SpaceDebris || rocks!=null) Rocks.Apply(next.Rocks);
         RefreshStars();ApplyEffects(next);
     }
     internal void ApplyEffects(SceneSettings next){
@@ -101,15 +103,24 @@ internal sealed class SceneCompositor:IDisposable
     void RefreshStars(){
         bool hole=settings.HoleEnabled&&!hidden,motion=settings.Motion&&!hidden;
         var key=(Math.Clamp(settings.Stars,0,10000),(double)state.Disk,settings.Top,settings.Angle,settings.Span,hole,motion);
-        if(starKey==key)return;starKey=key;
+        if(starKey==key)return;
         raster.DrawAlpha(backgroundPixels,key.Item1,key.Item2,key.Item3,key.Item4,key.Item5,hole,motion);
         context.PSSetShaderResource(2,null!);context.UpdateSubresource(backgroundPixels,background,0,(uint)width);
-        context.PSSetShaderResource(3,null!);orbitView?.Dispose();orbit?.Dispose();orbitView=null;orbit=null;orbitMask=orbitPixels=null;
-        state.OrbitW=state.OrbitH=0;orbitPhase=0;lastOrbit=-1;
-        if(!motion)return;
+        context.PSSetShaderResource(3,null!);orbitView?.Dispose();orbit?.Dispose();orbitView=null;orbit=null;
+        starKey=key;state.OrbitW=state.OrbitH=0;orbitPhase=0;lastOrbit=-1;
+        if(!motion || key.Item1==0){
+            // Retain only a bounded CPU pair across transient battery changes.
+            // Oversized views and permanent opt-outs release their buffers.
+            if(!settings.BatteryRestricted || orbitPixels?.Length>1024*1024 || key.Item1==0)
+                orbitMask=orbitPixels=null;
+            return;
+        }
         int margin=(int)Math.Ceiling(state.Disk*.552*Math.Max(1,state.Span)+4),x=Math.Max(0,width/2-margin),y=Math.Max(0,height/2-margin);
         orbitBounds=new Rectangle(x,y,Math.Min(width-x,margin*2),Math.Min(height-y,margin*2));
-        orbitPixels=new byte[orbitBounds.Width*orbitBounds.Height];orbitMask=new byte[orbitPixels.Length];
+        int count=orbitBounds.Width*orbitBounds.Height;
+        if(orbitPixels?.Length!=count || orbitMask==null){
+            orbitPixels=new byte[count];orbitMask=new byte[count];
+        }else Array.Clear(orbitMask); // Disk geometry or angle may have changed.
         orbit=device.CreateTexture2D(new Texture2DDescription(Format.R8_UNorm,(uint)orbitBounds.Width,(uint)orbitBounds.Height,1,1,BindFlags.ShaderResource));orbitView=device.CreateShaderResourceView(orbit);
         state.OrbitX=orbitBounds.X;state.OrbitY=orbitBounds.Y;state.OrbitW=orbitBounds.Width;state.OrbitH=orbitBounds.Height;
         UpdateOrbit(0);
@@ -121,15 +132,31 @@ internal sealed class SceneCompositor:IDisposable
         var bits=copy.LockBits(new Rectangle(0,0,copy.Width,copy.Height),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
         try{context.UpdateSubresource(texture,0,null,bits.Scan0,(uint)bits.Stride,0);}finally{copy.UnlockBits(bits);}
     }
-    internal void ShowPoster(){context.PSSetShaderResource(0,null!);using var image=new Bitmap(Path.Combine(assets,(settings.Top?"top":"edge")+"-preview.jpg"));UploadBitmap(image,source);}
+    internal void ShowPoster(){bloomDirty=true;context.PSSetShaderResource(0,null!);using var image=new Bitmap(Path.Combine(assets,(settings.Top?"top":"edge")+"-preview.jpg"));UploadBitmap(image,source);}
+    // Media Foundation writes the texture through its DXGI surface.
+    internal void VideoFrameChanged()=>bloomDirty=true;
     internal IDXGISurface MediaSurface()=>source.QueryInterface<IDXGISurface>();
-    internal string TakeRocks()=>rocks.Snapshot();
-    internal void ReturnRocks(string? snapshot)=>rocks.Return(snapshot);
-    internal void UnpinRocks()=>rocks.Unpin();
+    internal string TakeRocks()=>Rocks.Snapshot();
+    internal void ReturnRocks(string? snapshot)=>Rocks.Return(snapshot);
+    internal void UnpinRocks()=>rocks?.Unpin();
+    // Retain the same projected field and orbital phase across desktop changes.
+    // A resume can invalidate static content without changing any settings.
+    internal void RestoreEnvironment()
+    {
+        bloomDirty=true;
+        context.PSSetShaderResource(2,null!);
+        context.UpdateSubresource(backgroundPixels,background,0,(uint)width);
+        context.PSSetShaderResource(4,null!);
+        context.UpdateSubresource(NativeSpaceAssets.Nebula(),nebula,0,384*4);
+        rocks?.RestoreAtlas();
+        lastOrbit=-1;
+        lastTime=-1;
+    }
+    double uploadedPhase=double.NaN;
     void UpdateOrbit(double seconds)
     {
-        if(orbit==null||orbitPixels==null||orbitMask==null||lastOrbit>=0&&seconds-lastOrbit<1d/30)return;
-        lastOrbit=seconds;
+        if(orbit==null||orbitPixels==null||orbitMask==null||lastOrbit>=0&&(uploadedPhase==orbitPhase||seconds-lastOrbit<1d/30))return;
+        lastOrbit=seconds;uploadedPhase=orbitPhase;
         raster.DrawAlpha(orbitPixels,settings.Stars,state.Disk,settings.Top,settings.Angle,settings.Span,true,true,true,orbitPhase,orbitBounds,orbitMask);
         context.PSSetShaderResource(3,null!);context.UpdateSubresource(orbitPixels,orbit,0,(uint)orbitBounds.Width);
     }
@@ -151,7 +178,7 @@ internal sealed class SceneCompositor:IDisposable
         context.Draw(3,0);
         context.OMSetBlendState(alpha);
         DrawDistant();context.OMSetBlendState(alpha);
-        rocks.Draw(state.Disk,seconds,hidden);
+        rocks?.Draw(state.Disk,seconds,hidden);
         context.IASetInputLayout(null!);context.VSSetShader(vertex);context.PSSetShader(holeShader);context.PSSetConstantBuffer(0,constants);context.PSSetShaderResource(0,procedural??sourceView);
         context.PSSetShaderResource(1,maskView);context.PSSetShaderResource(5,bloomYView!);context.PSSetSampler(0,sampler);context.Draw(3,0);context.PSSetShaderResource(5,null!);
         if(!hidden&&effects!=null){NativeGravityTrails.Draw(effects,width,height,state.Disk,settings,trailClock,raster);icons?.Draw(state.Disk,stamp);}
@@ -160,7 +187,9 @@ internal sealed class SceneCompositor:IDisposable
     static double Rnd(int i){double v=Math.Sin(i*127.1+311.7)*43758.5453123;return v-Math.Floor(v);}
     void DrawDistant(){
         if(!settings.RealisticSpace||settings.Stars<=0){distant?.Dispose();distant=null;return;}
-        distant??=new NativeEffectBatch(device,context,shaderRoot,width,height);
+        // At most 44 sprites plus 7 two-stroke highlights. A small buffer
+        // avoids renaming a 1 MiB dynamic vertex buffer on each material change.
+        distant??=new NativeEffectBatch(device,context,shaderRoot,width,height,512);
         int n=(int)Math.Floor(44*Math.Sqrt(Math.Clamp(settings.Stars,0,10000)/10000d));
         for(int i=0;i<n;i++){
           double x=Rnd(i+500)*width,y=Rnd(i+700)*height,dx=x-width*.5,dy=y-height*.5;
@@ -171,16 +200,24 @@ internal sealed class SceneCompositor:IDisposable
         }
         distant.Flush();context.IASetInputLayout(null!);
     }
+    // Only the low-frequency glow uses smaller targets. The source,
+    // star mask, disc detail and presentation surface remain full size.
+    const int BloomSize=720;
+    bool bloomDirty=true;
     void PrepareBloom(bool on){
         if(!on){ReleaseBloom();return;}
+        // Orbit and debris can animate between decoded frames. Reuse glow
+        // until its source texture or colour inputs change.
+        if(bloomX!=null&&!bloomDirty)return;
         if(bloomX==null){
           blurX=device.CreatePixelShader(File.ReadAllBytes(Path.Combine(shaderRoot,"Scene.blurx.cso")));blurY=device.CreatePixelShader(File.ReadAllBytes(Path.Combine(shaderRoot,"Scene.blury.cso")));
-          var desc=new Texture2DDescription(Format.R8G8B8A8_UNorm,1440,1440,1,1,BindFlags.RenderTarget|BindFlags.ShaderResource);
+          var desc=new Texture2DDescription(Format.R8G8B8A8_UNorm,BloomSize,BloomSize,1,1,BindFlags.RenderTarget|BindFlags.ShaderResource);
           bloomX=device.CreateTexture2D(desc);bloomY=device.CreateTexture2D(desc);bloomXView=device.CreateShaderResourceView(bloomX);bloomYView=device.CreateShaderResourceView(bloomY);bloomXTarget=device.CreateRenderTargetView(bloomX);bloomYTarget=device.CreateRenderTargetView(bloomY);
         }
-        context.PSSetShaderResource(5,null!);context.PSSetShaderResource(0,null!);context.IASetInputLayout(null!);context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);context.VSSetShader(vertex);context.OMSetBlendState(opaque);context.PSSetConstantBuffer(0,constants);context.PSSetSampler(0,sampler);context.RSSetViewport(new Viewport(0,0,1440,1440));
+        context.PSSetShaderResource(5,null!);context.PSSetShaderResource(0,null!);context.IASetInputLayout(null!);context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);context.VSSetShader(vertex);context.OMSetBlendState(opaque);context.PSSetConstantBuffer(0,constants);context.PSSetSampler(0,sampler);context.RSSetViewport(new Viewport(0,0,BloomSize,BloomSize));
         context.OMSetRenderTargets(bloomXTarget!);context.PSSetShader(blurX!);context.PSSetShaderResource(0,sourceView);context.Draw(3,0);context.PSSetShaderResource(0,null!);
         context.OMSetRenderTargets(bloomYTarget!);context.PSSetShader(blurY!);context.PSSetShaderResource(0,bloomXView!);context.Draw(3,0);context.PSSetShaderResource(0,null!);context.OMSetRenderTargets((ID3D11RenderTargetView)null!);
+        bloomDirty=false;
     }
     void ReleaseBloom(){
         if(bloomX==null)return;
@@ -193,5 +230,5 @@ internal sealed class SceneCompositor:IDisposable
         context.IASetInputLayout(null!);context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);context.VSSetShader(vertex);context.PSSetShader(detailShader);context.OMSetBlendState(opaque);context.PSSetConstantBuffer(0,constants);context.OMSetRenderTargets(rt);context.RSSetViewport(new Viewport(0,0,desc.Width,desc.Height));context.PSSetShaderResource(0,view);context.Draw(3,0);context.PSSetShaderResource(0,null!);context.OMSetRenderTargets((ID3D11RenderTargetView)null!);
         return NativeGpuReadback.Png(device,context,result,true,false);
     }
-    public void Dispose(){ReleaseBloom();distant?.Dispose();detailShader?.Dispose();icons?.Dispose();audio?.Dispose();effects?.Dispose();orbitView?.Dispose();orbit?.Dispose();backgroundView.Dispose();maskView.Dispose();sourceView.Dispose();background.Dispose();mask.Dispose();source.Dispose();sampler.Dispose();constants.Dispose();rocks.Dispose();nebulaView.Dispose();nebula.Dispose();opaque.Dispose();alpha.Dispose();backgroundShader.Dispose();holeShader.Dispose();vertex.Dispose();}
+    public void Dispose(){ReleaseBloom();distant?.Dispose();detailShader?.Dispose();icons?.Dispose();audio?.Dispose();effects?.Dispose();orbitView?.Dispose();orbit?.Dispose();backgroundView.Dispose();maskView.Dispose();sourceView.Dispose();background.Dispose();mask.Dispose();source.Dispose();sampler.Dispose();constants.Dispose();rocks?.Dispose();nebulaView.Dispose();nebula.Dispose();opaque.Dispose();alpha.Dispose();backgroundShader.Dispose();holeShader.Dispose();vertex.Dispose();}
 }

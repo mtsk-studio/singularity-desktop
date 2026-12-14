@@ -13,33 +13,44 @@ float4 VSMain(uint id:SV_VertexID):SV_Position {
  return float4(p*float2(2,-2)+float2(-1,1),0,1);
 }
 static const float PI=3.14159265359;
+// Temperature is an artistic visible-light scale. Keep a white-hot inner
+// surface and progressively redder outer material before applying a palette.
 float3 heat(float k){
- float t=clamp((k-2500.)/9500.,0.,1.);
- return lerp(float3(1.,.42,.10),float3(.55,.76,1.),smoothstep(.08,.9,t));
+ float3 warm=lerp(float3(1.,.22,.045),float3(1.,.76,.43),smoothstep(1600.,4900.,k));
+ float3 white=lerp(warm,float3(1.,.965,.915),smoothstep(4400.,6800.,k));
+ return lerp(white,float3(.63,.80,1.),smoothstep(6900.,12000.,k));
 }
 float3 tint(float k){
- if(palette==1)return float3(1.,.61,.21);
- if(palette==2)return float3(.20,.57,1.);
- if(palette==3)return float3(.70,.29,1.);
+ float f=smoothstep(.38,1.28,k/max(temperature,1.));
+ if(palette==1)return lerp(float3(.95,.25,.055),float3(1.,.84,.49),f);
+ if(palette==2)return lerp(float3(.095,.28,.90),float3(.81,.97,1.),f);
+ if(palette==3)return lerp(float3(.27,.075,.74),float3(.96,.62,1.),f);
  if(palette==4)return float3(.94,.97,1.);
  if(palette==5)return float3(1.,.21,.12);
+ if(palette==6)return lerp(float3(.025,.47,.40),float3(.68,1.,.75),f);
  return heat(k);
 }
 float hash(float2 p){p=frac(p*float2(123.34,456.21));p+=dot(p,p+45.32);return frac(p.x*p.y);}
 float discNoise(float2 p){float2 i=floor(p),f=frac(p);f=f*f*(3.-2.*f);return lerp(lerp(hash(i),hash(i+float2(1,0)),f.x),lerp(hash(i+float2(0,1)),hash(i+1.),f.x),f.y);}
+// Differential rotation in the disc plane, shared by direct and lensed
+// images. Two overlapping ages limit shear without a visible clock reset.
+float eddies(float radius,float angle,float omega,float age){
+ float a=angle-omega*age;
+ float2 unit=float2(cos(a),sin(a));
+ float2 p=unit*(radius*.36);
+ float warp=discNoise(p*1.65);
+ float r=radius+.53*(warp-.5);
+ float grain=discNoise(float2(r*4.8+unit.y*1.7,p.x*.8+unit.y*2.));
+ float streak=discNoise(float2(r*12.7+unit.x*2.8,p.y*1.3+unit.x));
+ return .38*warp+.41*grain+.21*streak;
+}
 float flow(float r,float ang){
- // One continuous signed angular phase. In Edge view the visible pattern is
- // advected along the projected disc, avoiding a mirrored center-outward drift
- // across the near and lensed far images. Top retains circular orbital motion.
- float phase=clock*.85;
- float a=ang-phase*pow(8./max(r,6.),.85);
- float2 orbital=float2(cos(a),sin(a))*r*.43;
- float2 projected=float2(r*cos(ang)*.43-phase,r*.25+sin(ang)*.42);
- float2 p=lerp(projected,orbital,top);
- float v=.56+.25*discNoise(p*1.4)+.13*discNoise(p*3.7)+.07*discNoise(p*8.3);
- float filament=.85+.15*sin(r*3.3+discNoise(p*.9)*6.+lerp(p.x*.7,a*2.,top));
- if(discStyle==2){v=.39+.44*discNoise(p*2.)+.16*discNoise(p*6.5);filament=.76+.24*sin(r*4.+discNoise(p)*9.);}
- return v*filament;
+ float omega=.64*pow(8./r,1.5);
+ float t=frac(clock/12.);
+ float blend=smoothstep(0.,.5,abs(t-.5));
+ float v=lerp(eddies(r,ang,omega,t*12.),eddies(r,ang,omega,frac(t+.5)*12.),blend);
+ float rings=discNoise(float2(r*6.8,3.));
+ return max(.18,.91+(v-.5)*(discStyle==2?2.15:1.52)+.26*(rings-.5));
 }
 float2 deriv(float2 z){return float2(z.y,-z.x+3.*z.x*z.x);}
 float3 pos(float3 e0,float3 e1,float phi,float u){return (e0*cos(phi)+e1*sin(phi))/max(u,.00001);}
@@ -47,7 +58,7 @@ float4 PSMain(float4 pixel:SV_Position):SV_Target{
  float2 uv=(float2(pixel.x,resolution.y-pixel.y)-.5*resolution)/resolution.x*50.;
  float impact=length(uv);
  if(impact>24.8){return ((float4)0.0);}
- float3 cam=normalize(lerp(float3(0.,.085,1.),float3(0.,1.,.04),top));
+ float3 cam=normalize(lerp(float3(0.,.085,1.),float3(0.,1.,0.),top));
  float3 right=float3(1.,0.,0.),up=normalize(cross(cam,right));
  float3 start=cam*64.+right*uv.x+up*uv.y,dir=-cam;
  float3 e0=normalize(start),tangent=dir-e0*dot(dir,e0);
@@ -78,11 +89,13 @@ float4 PSMain(float4 pixel:SV_Position):SV_Target{
   float t=clamp(previous.y/(previous.y-q.y),0.,1.);
   if(abs(previous.y-q.y)<.0000001)t=frac(sampleIndex);
   float3 hit=lerp(previous,q,t);float r=length(hit.xz);
-  if(r>5.7&&r<22.){
+  if(r>6.&&r<22.){
     float ang=atan2(hit.z,hit.x);
     float outerLimit=discStyle==1?16.:discStyle==3?11.7:22.;
-    float inner=smoothstep(5.7,6.8,r),outer=1.-smoothstep(outerLimit*.78,outerLimit,r);
-    float emiss=pow(6.5/max(r,6.5),.75);
+    float inner=smoothstep(6.,6.68,r),outer=1.-smoothstep(outerLimit*.78,outerLimit,r);
+    // Thin-disc profile with the inner boundary at the Schwarzschild ISCO.
+    float profile=pow(8./r,.75)*pow(max(.00001,(1.-sqrt(6./r))/.134),.25);
+    float emiss=profile*profile;
     float bands=flow(r,ang);float turbulent=discStyle==3?.70:1.;
     if(palette==5){
      // Keep the entire lensed silhouette, including its upper/lower arcs,
@@ -92,20 +105,23 @@ float4 PSMain(float4 pixel:SV_Position):SV_Target{
      float motion=radialInterior*screenInterior*smoothstep(7.3,9.5,impact)*(i==0?1.:0.);
      bands=lerp(.73,bands,motion*.40);
     }
-    float velocity=sqrt(1./max(r-2.,1.));
-    float lineOfSight=dot(normalize(float3(-hit.z,0.,hit.x)),cam);
-    float doppler=pow(clamp(1./(1.-velocity*lineOfSight),.64,1.8),2.4);
-    float energy=inner*outer*emiss*bands*turbulent*doppler;
-    float a=clamp(inner*outer*(.75+.23*emiss),0.,.96);
-    float3 c=tint(temperature*pow(8./max(r,6.),.16))*energy*brightness*(1.+.12*activity);
-    c+=(palette==5?float3(1.,.34,.23):float3(1.,.83,.60))*pow(max(energy-.45,0.),2.)*.55;
+    // Frequency shift for circular emitters, approximating the camera at
+    // infinity. Projected angular momentum vanishes exactly in Top view.
+    float omega=1./(r*sqrt(r));
+    float shift=sqrt(1.-3./r)/max(.35,1.-uv.x*cam.z*omega);
+    float beam=shift*shift*shift;
+    float energy=inner*outer*emiss*bands*turbulent*beam*1.55;
+    float a=clamp(inner*outer*(.74+.25*emiss),0.,.99);
+    float3 c=tint(temperature*profile*shift*1.30)*energy*brightness*(1.+.12*activity);
+    c+=float3(1.,.91,.78)*max(energy-1.1,0.)*.12;
     col+=(1.-alpha)*a*c;alpha+=(1.-alpha)*a;
   }
  }
  // Narrow photon-ring enhancement; keep a sharply defined central shadow.
- float ringDistance=(impact-5.24)/.22;
- float ring=exp(-ringDistance*ringDistance)*(discStyle==3?.52:.25)*glow;
- float haloDistance=(impact-5.38)/.92;
+ float ringWidth=max(.079,38./resolution.x);
+ float ringDistance=(impact-5.215)/ringWidth;
+ float ring=exp(-ringDistance*ringDistance)*(discStyle==3?.68:.33)*glow;
+ float haloDistance=(impact-5.30)/.65;
  float halo=exp(-haloDistance*haloDistance)*.06*glow;
  float light=ring+halo;
  col+=tint(temperature)*light*(1.-alpha)*brightness;

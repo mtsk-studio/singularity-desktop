@@ -14,7 +14,7 @@ internal static class NativeGravityTrails{
   }
  }
  internal static void Draw(NativeEffectBatch batch,int w,int h,double disk,SceneSettings s,double clock,NativeStarRaster raster){
-  Color c=s.Palette switch{"blue"=>Color.FromArgb(130,185,255),"violet"=>Color.FromArgb(200,140,255),"red"=>Color.FromArgb(255,130,100),_=>Color.FromArgb(255,218,155)};
+  Color c=s.Palette switch{"aurora"=>Color.FromArgb(109,255,184),"blue"=>Color.FromArgb(130,185,255),"violet"=>Color.FromArgb(200,140,255),"red"=>Color.FromArgb(255,130,100),_=>Color.FromArgb(255,218,155)};
   foreach(var p in Sample(w,h,disk,s,clock,raster))batch.Line(p.X,p.Y,p.EndX,p.EndY,1,c,p.Alpha,false);
   batch.Flush();
  }

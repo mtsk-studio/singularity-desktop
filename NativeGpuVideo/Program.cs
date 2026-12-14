@@ -67,7 +67,7 @@ internal sealed class VideoWindow : Form
         using var engineFactory=new IMFMediaEngineClassFactory();
         using var attributes=MFCreateAttributes(2);
         attributes.VideoOutputFormat=Format.B8G8R8A8_UNorm;attributes.DxgiManager=manager;
-        player=engineFactory.CreateInstance(MediaEngineCreateFlags.None,attributes,OnMediaEvent);
+        player=engineFactory.CreateInstance(MediaEngineCreateFlags.RealTimeMode,attributes,OnMediaEvent);
         player.Muted=true;player.Loop=true;
         using var ex=player.QueryInterface<IMFMediaEngineEx>();
         stream=new MFByteStream(path);
@@ -94,7 +94,7 @@ internal sealed class VideoWindow : Form
         if(!first&&now>15)throw new TimeoutException("No decoded frame within 15 seconds.");
         if(started&&!paused&&player!.OnVideoStreamTick(out long timestamp)&&timestamp!=long.MinValue)
         {
-            player.TransferVideoFrame(surface!,null,new RawRect(0,0,scene==null?ClientSize.Width:1440,scene==null?ClientSize.Height:1440),null);scene?.Draw(sceneTarget!,now);
+            player.TransferVideoFrame(surface!,null,new RawRect(0,0,scene==null?ClientSize.Width:1440,scene==null?ClientSize.Height:1440),null);scene?.VideoFrameChanged();scene?.Draw(sceneTarget!,now);
             if(benchmark&&(count==30||count==120))VerifyFrame();chain!.Present(1,PresentFlags.None).CheckError();count++;
             if(!first){first=true;Console.WriteLine($"First presented frame: {now:F3}s, PTS={timestamp}");lastSample=now;lastFrames=count;process.Refresh();lastCpu=process.TotalProcessorTime.TotalSeconds;}
         }
@@ -137,7 +137,7 @@ internal sealed class VideoWindow : Form
     void Fail(Exception ex){Console.Error.WriteLine(ex);ExitStatus=1;Close();}
     protected override void Dispose(bool disposingFlag)
     {
-        if(disposingFlag&&!disposing){disposing=true;timer.Stop();timer.Dispose();try{player?.Shutdown();}catch(Exception ex){Console.Error.WriteLine(ex.Message);}player?.Dispose();stream?.Dispose();surface?.Dispose();context?.ClearState();scene?.Dispose();sceneTarget?.Dispose();chain?.Dispose();manager?.Dispose();context?.ClearState();context?.Flush();context?.Dispose();device?.Dispose();if(mf)MFShutdown();process.Dispose();}
+        if(disposingFlag&&!disposing){disposing=true;timer.Stop();timer.Dispose();try{player?.Shutdown();}catch(Exception ex){Console.Error.WriteLine(ex.Message);}player?.Dispose();try{stream?.Close();}catch(Exception ex){Console.Error.WriteLine(ex.Message);}stream?.Dispose();surface?.Dispose();context?.ClearState();scene?.Dispose();sceneTarget?.Dispose();chain?.Dispose();manager?.Dispose();context?.ClearState();context?.Flush();context?.Dispose();device?.Dispose();if(mf)MFShutdown();process.Dispose();}
         base.Dispose(disposingFlag);
     }
 }
@@ -145,6 +145,9 @@ internal static class Program
 {
     [STAThread] static int Main(string[] args)
     {
+        if(args.Length==3&&args[0]=="--preview-frames"&&Console.IsOutputRedirected)
+            return EnvironmentSmoke.Run(args[1],args[2],null,Console.OpenStandardOutput());
+        if(args.Length is 3 or 4 && args[0]=="--environment-test")return EnvironmentSmoke.Run(args[1],args[2],args.Length==4?args[3]:null);
         if(args.Length==3&&args[0]=="--tiled-test")return TiledSmoke.Run(Path.GetFullPath(args[1]),int.Parse(args[2]));
         if(args.Length==2&&args[0]=="--cinematic-test")return CinematicSmoke.Run(Path.GetFullPath(args[1]));
         if(args.Length==2&&args[0]=="--effects-test")return EffectSmoke.Run(Path.GetFullPath(args[1]));

@@ -48,6 +48,8 @@ if(!(Test-Path $compilerLicense)){throw 'Compiler license not found'}
 $dest=Join-Path $pub 'Licenses\InnoSetup'
 New-Item -ItemType Directory -Force $dest|Out-Null
 Copy-Item $compilerLicense $dest -Force
+New-Item -ItemType Directory -Force (Join-Path $root 'dist') | Out-Null
+& (Join-Path $PSScriptRoot 'Write-PayloadChecks.ps1') -Publish $pub -Output (Join-Path $root 'dist\payload-checks.iss')
 & $ISCC /Qp "/DAppVersion=$version" (Join-Path $root 'Installer\Singularity.iss')
 if($LASTEXITCODE){throw 'Installer compilation failed'}
 $installer=Join-Path $root 'dist\Singularity-Setup.exe'

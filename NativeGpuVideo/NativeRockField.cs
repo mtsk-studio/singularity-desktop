@@ -146,7 +146,9 @@ namespace Singularity.NativeGpuVideo
             if (!seeded)
             {
                 for (int i = 0; i < max; i++)
-                    items.Add(Spawn(W, H, s, disk, initial: still, quickEntry: !still));
+                    // Always seed some visible rocks. A fully off-screen field can freeze
+                    // before the first entry when the renderer is paused or switched.
+                    items.Add(Spawn(W, H, s, disk, initial: still || i % 2 == 0, quickEntry: !still));
 
                 seeded = true;
                 next = clock + Range(5, 11);

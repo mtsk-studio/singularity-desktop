@@ -8,8 +8,10 @@ if(!$AcceptanceFile){$AcceptanceFile=Join-Path $PSScriptRoot 'acceptance.json'}
 $fail=New-Object 'System.Collections.Generic.List[string]'
 if(!(Test-Path (Join-Path $root 'LICENSE') -PathType Leaf) -and !(Test-Path (Join-Path $root 'LICENSE.md') -PathType Leaf)){$fail.Add('Creator must select and include an explicit open-source license.')}
 function Require([bool]$ok,[string]$message){if(!$ok){$script:fail.Add($message)}}
+try { & (Join-Path $PSScriptRoot 'Test-Distribution.ps1') -Installer $Installer }
+catch { $fail.Add($_.Exception.Message) }
 $ledger=Get-Content (Join-Path $PSScriptRoot 'asset-provenance.json') -Raw|ConvertFrom-Json
-$assets=@(Get-ChildItem (Join-Path $root 'SingularityDesktop\WebWallpaper') -Recurse -File|Where-Object Extension -in '.png','.jpg','.jpeg','.ico','.webm','.mp4','.wav','.mp3','.ogg','.gif','.svg','.webp')
+$assets=@(Get-ChildItem (Join-Path $root 'SingularityDesktop\WebWallpaper') -Recurse -File|Where-Object Extension -in '.png','.jpg','.jpeg','.ico','.webm','.mp4','.wav','.mp3','.ogg','.gif','.svg','.webp','.bin')
 $assets+=@(Get-ChildItem (Join-Path $root 'Installer') -File|Where-Object Extension -in '.png','.jpg','.jpeg','.ico','.webp','.svg')
 foreach($file in $assets){
  $rel=$file.FullName.Substring($root.Length+1).Replace('\','/')
@@ -20,7 +22,9 @@ foreach($file in $assets){
 }
 if($ExpectedPublisherThumbprint -notmatch "^[0-9A-Fa-f]{40}$"){$fail.Add("Expected signing certificate thumbprint must be supplied.")}
 $installedDll=Join-Path (Split-Path $InstalledExe -Parent) "SingularityDesktop.dll"
-foreach($f in @($Installer,$InstalledExe,$installedDll)){
+$launcher = Join-Path $root 'StartupLauncher/SingularityStartup.exe'
+$helper = Join-Path $root 'StartupLauncher/SingularityStartupSetup.exe'
+foreach($f in @($Installer,$InstalledExe,$installedDll,$launcher,$helper)){
  if(!(Test-Path -LiteralPath $f -PathType Leaf)){$fail.Add("Missing signed binary: $f");continue}
  $sig=Get-AuthenticodeSignature -LiteralPath $f
  Require ($sig.Status -eq 'Valid' -and $null -ne $sig.TimeStamperCertificate) "Trusted timestamped Authenticode signature missing: $f"

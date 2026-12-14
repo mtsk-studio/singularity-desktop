@@ -113,7 +113,7 @@ internal sealed class StandaloneHost:Form,IWallpaperRenderer {
  }
  public async Task SetDevourHoleHidden(bool hidden){
   if(!Ready)throw new InvalidOperationException("Wallpaper renderer is not ready.");devourHidden=hidden;
-  var result=await web.ExecuteScriptAsync("(()=>{document.documentElement.classList.toggle('devour-clean-capture',"+(hidden?"true":"false")+");return true})()");
+  var result=await web.ExecuteScriptAsync("(()=>{document.documentElement.classList.toggle('devour-clean-capture',"+(hidden?"true":"false")+");if(!document.documentElement.classList.contains('devour-clean-capture'))window.restoreWallpaperEnvironment?.();return true})()");
   if(result!="true")throw new InvalidOperationException("Wallpaper layer visibility failed.");
   // Give the compositor a presentation interval before the GDI snapshot.
   await Task.Delay(90);

@@ -78,6 +78,21 @@ internal static class GravitySmoke
                 byte[] pixels=new byte[n*n*4];
                 try{for(int y=0;y<n;y++)Marshal.Copy(IntPtr.Add(mapped.DataPointer,(int)(y*mapped.RowPitch)),pixels,y*n*4,n*4);}finally{context.Unmap(staging,0);}
                 int colored=0,transparent=0;for(int i=0;i<pixels.Length;i+=4){if(pixels[i]>12||pixels[i+1]>12||pixels[i+2]>12)colored++;if(pixels[i+3]==0)transparent++;}
+                if(q.Palette==0)
+                {
+                    // Compare integrated radiance after alpha compositing, not
+                    // per-pixel symmetry. Turbulent eddies need not be mirrored.
+                    double left=0,right=0;
+                    for(int i=0;i<pixels.Length;i+=4)
+                    {
+                        double light=(.213*pixels[i]+.715*pixels[i+1]+.072*pixels[i+2])*pixels[i+3];
+                        if(i/4%n<n/2)left+=light;else right+=light;
+                    }
+                    double ratio=Math.Max(left,right)/Math.Max(1,Math.Min(left,right));
+                    Console.WriteLine($"Disc luminosity ratio top={q.Top} ratio={ratio:F3}");
+                    if(!double.IsFinite(ratio)||(q.Top==1?ratio>1.12:ratio<1.3))
+                        throw new InvalidOperationException("Incorrect viewing-angle dependence of disc beaming.");
+                }
                 int center=((n/2)*n+n/2)*4;
                 if(colored<100||transparent<100||pixels[center+3]<240||pixels[center]>8||pixels[center+1]>8||pixels[center+2]>8)throw new InvalidOperationException("Expected bright disc, transparent background and dark opaque core.");
                 string hash=Convert.ToHexString(SHA256.HashData(pixels));hashes.Add(hash);

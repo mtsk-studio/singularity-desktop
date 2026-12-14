@@ -13,7 +13,7 @@ internal static class EarlyWallpaper {
  static volatile bool cancelled;
  static int launched;
  internal static string Key(string device,Rectangle b,SceneSettings s){
-  var spec=JsonSerializer.Serialize(new{device,b.Width,b.Height,s.Style,s.Size,s.Rotation,s.Stars,s.OrbitStars,s.RealisticSpace,s.SpaceDebris,s.DebrisDensity,s.DebrisSize,s.DebrisDrift,s.SpaceDust,s.Palette,s.Temperature,s.Brightness,s.Glow,s.Contrast,s.Saturation,s.HueShift,s.StarBrightness,s.DiscSpan,s.DiscStyle,s.Renderer,s.GpuQuality,s.HoleEnabled,s.RadiusRatio});
+  var spec=JsonSerializer.Serialize(new{renderVersion=2,device,b.Width,b.Height,s.Style,s.Size,s.Rotation,s.Stars,s.OrbitStars,s.RealisticSpace,s.SpaceDebris,s.DebrisDensity,s.DebrisSize,s.DebrisDrift,s.SpaceDust,s.Palette,s.Temperature,s.Brightness,s.Glow,s.Contrast,s.Saturation,s.HueShift,s.StarBrightness,s.DiscSpan,s.DiscStyle,s.Renderer,s.GpuQuality,s.HoleEnabled,s.RadiusRatio});
   return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(spec)));
  }
  static string Prefix(string device)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(device)))[..16];

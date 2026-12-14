@@ -19,6 +19,8 @@ if(!(Test-Path -LiteralPath $compilerLicense)){throw 'Compiler license not found
 $dest=Join-Path $pub 'Licenses\InnoSetup'
 New-Item -ItemType Directory -Force $dest|Out-Null
 Copy-Item -LiteralPath $compilerLicense -Destination $dest -Force
+New-Item -ItemType Directory -Force (Join-Path $root 'dist') | Out-Null
+& (Join-Path $PSScriptRoot 'Write-PayloadChecks.ps1') -Publish $pub -Output (Join-Path $root 'dist\payload-checks.iss')
 $exe=Join-Path $pub 'SingularityDesktop.exe'
 $dll=Join-Path $pub 'SingularityDesktop.dll'
 $version=([xml](Get-Content (Join-Path $root 'SingularityDesktop\SingularityDesktop.csproj') -Raw)).Project.PropertyGroup.Version

@@ -1,6 +1,7 @@
+#define ServiceDigest GetSHA256OfFile(SourcePath + "..\StartupLauncher\SingularityStartup.exe")
 #define AppName "Singularity Interactive Desktop"
 #ifndef AppVersion
-#define AppVersion "1.0.0"
+#define AppVersion "1.2.0"
 #endif
 #ifndef PublishDir
 #define PublishDir "..\publish"
@@ -14,10 +15,13 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
 AppPublisher=Singularity Interactive Desktop
-DefaultDirName={localappdata}\Programs\Singularity Interactive Desktop
+DefaultDirName={autopf}\Singularity Interactive Desktop
 DefaultGroupName=Singularity Interactive Desktop
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog commandline
+UsePreviousPrivileges=yes
+DisableDirPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
@@ -47,18 +51,31 @@ Source: "{#Bootstrapper}"; DestName: "MicrosoftEdgeWebview2Setup.exe"; Flags: do
 Source: "..\StartupLauncher\SingularityStartup.exe"; Flags: dontcopy nocompression
 Source: "..\StartupLauncher\SingularityStartupSetup.exe"; Flags: dontcopy nocompression
 Source: "wizard-mark.png"; Flags: dontcopy nocompression
-Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak
+; Already-encoded video streams are expensive to recompress and dominate package build time.
+Source: "{#PublishDir}\WebWallpaper\*.mp4"; DestDir: "{app}\WebWallpaper"; Flags: ignoreversion nocompression
+Source: "{#PublishDir}\*"; Excludes: "WebWallpaper\*.mp4"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak
+; Run removal from the protected application directory. The service can then
+; be deleted without trying to unlink the executable that is doing the work.
+Source: "..\StartupLauncher\SingularityStartup.exe"; DestDir: "{app}"; DestName: "SingularityStartupRemove.exe"; Flags: ignoreversion nocompression; Check: IsAdminInstallMode
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Icons]
 Name: "{group}\Singularity Interactive Desktop"; Filename: "{app}\SingularityDesktop.exe"
 Name: "{group}\Uninstall Singularity"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Singularity Interactive Desktop"; Filename: "{app}\SingularityDesktop.exe"; Tasks: desktopicon
+Name: "{group}\Remove my Singularity data"; Filename: "{app}\SingularityDesktop.exe"; Parameters: "--remove-account"; Check: IsAdminInstallMode
 [Run]
 Filename: "{app}\SingularityDesktop.exe"; Description: "Launch Singularity Desktop"; Flags: nowait postinstall skipifsilent; Check: FreshLaunch; Parameters: "--after-update"
 [Messages]
 WelcomeLabel2=Install or update [name/ver].%n%nYour settings will be preserved. If Singularity is already running, Setup will close it safely and restart it automatically.
 [Code]
+type
+  TSetupMessage = record
+    Window: HWND;
+    Msg: Cardinal;
+    WParam, LParam: THandle;
+    Time, X, Y, Reserved: Cardinal;
+  end;
 const
   WebViewKey = 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
   AppLock = 'SingularityInteractiveDesktop-v3';
@@ -70,6 +87,8 @@ var
   ProgressWindow: TSetupForm;
   ProgressStage, ProgressDetail, ProgressPercent: TNewStaticText;
   ProgressTrack, ProgressFill: TPanel;
+function CheckSentMessages(var msg: TSetupMessage; h: HWND; low, high, flags: Cardinal): Boolean;
+  external 'PeekMessageW@user32.dll stdcall';
 function IsWindowVisible(h: HWND): Boolean;
   external 'IsWindowVisible@user32.dll stdcall';
 function FindWindowNative(cls: Integer; title: String): HWND;
@@ -80,6 +99,9 @@ function SetEvent(h: THandle): Boolean;
   external 'SetEvent@kernel32.dll stdcall';
 function CloseHandle(h: THandle): Boolean;
   external 'CloseHandle@kernel32.dll stdcall';
+function OpenForRemoval(name: String; access, share: Cardinal; security: THandle;
+    creation, attributes: Cardinal; templateHandle: THandle): THandle;
+  external 'CreateFileW@kernel32.dll stdcall';
 function GetWindowThreadProcessId(h: HWND; var pid: Cardinal): Cardinal;
   external 'GetWindowThreadProcessId@user32.dll stdcall';
 function OpenProcess(access: Cardinal; inherit: Boolean; pid: Cardinal): THandle;
@@ -166,7 +188,7 @@ begin
   StartupPage.Add('Do not start automatically');
   if RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'SingularityInteractiveDesktop') then
     StartupPage.SelectedValueIndex := 0
-  else if FileExists(ExpandConstant('{localappdata}\Programs\Singularity Interactive Desktop\SingularityDesktop.exe')) then StartupPage.SelectedValueIndex := 1
+  else if FileExists(ExpandConstant('{autopf}\Singularity Interactive Desktop\SingularityDesktop.exe')) or FileExists(ExpandConstant('{localappdata}\Singularity\Settings\settings.json')) then StartupPage.SelectedValueIndex := 1
   else StartupPage.SelectedValueIndex := 0;
   StartupOverride := Lowercase(ExpandConstant('{param:STARTUP|}'));
 #ifdef PreviewOnly
@@ -192,6 +214,14 @@ function StartupServicePath(): String;
 begin
   Result := ExpandConstant('{commonpf64}\Singularity Startup\SingularityStartup.exe');
 end;
+function WantsStartup(): Boolean;
+begin
+  if not WizardSilent() then Result := StartupPage.SelectedValueIndex = 0
+  else if StartupOverride = 'on' then Result := True
+  else if StartupOverride = 'off' then Result := False
+  else Result := RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'SingularityInteractiveDesktop');
+end;
+
 function EnsureStartupService(): Boolean;
 var code: Integer; helper, installed: String;
 begin
@@ -223,7 +253,7 @@ begin
     else exit;
   end else if StartupPage.SelectedValueIndex = 0 then args := '--configure-startup-on'
   else args := '--configure-startup-off';
-  if not Exec(ExpandConstant('{app}\SingularityDesktop.exe'), args, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, code) or (code <> 0) then begin
+  if not ExecAsOriginalUser(ExpandConstant('{app}\SingularityDesktop.exe'), args, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, code) or (code <> 0) then begin
     Log('Startup preference could not be applied.');
     if not WizardSilent() then MsgBox('Startup preference could not be saved. You can set it in Singularity settings.', mbError, MB_OK);
   end else Log('Startup preference applied: ' + args);
@@ -246,28 +276,32 @@ begin
   if not FileExists(exe) or RecoveryJournalExists() or CheckForMutexes(AppLock) then exit;
   args := '--after-update';
   if ResumeHidden then args := '--after-update-hidden';
-  if Exec(exe, args, ExpandConstant('{app}'), SW_SHOW, ewNoWait, code) then begin
+  if ExecAsOriginalUser(exe, args, ExpandConstant('{app}'), SW_SHOW, ewNoWait, code) then begin
     Resumed := True; Log('Singularity resumed after setup.');
   end else Log('Could not restart Singularity: ' + IntToStr(code));
 end;
-function StopRunningApp(): String;
+function StopRunningApp(Removing: Boolean): String;
 var h: HWND; i: Integer; version, image: String; closeMsg, pid, chars: Cardinal;
     process, signal: THandle; sent, eventSent, fallbackSent: Boolean;
+    msg: TSetupMessage;
 begin
   Result := '';
   if not CheckForMutexes(AppLock) then begin
-    if RecoveryJournalExists() then Result := 'Recovery data remains. Launch the installed application to complete recovery before replacing it.';
+    if (not Removing) and RecoveryJournalExists() then Result := 'Recovery data remains. Launch the installed application to complete recovery before replacing it.';
     exit;
   end;
   ResumeRunning := True;
   process := 0; pid := 0; sent := False; eventSent := False; fallbackSent := False;
   Log('Beginning verified graceful shutdown; hidden windows are included.');
   try
-    for i := 1 to 240 do begin
+    { Allow slow desktop restoration up to three minutes. Dispatch synchronous
+      shell calls while waiting without consuming queued setup commands. }
+    for i := 1 to 720 do begin
+      CheckSentMessages(msg, 0, 0, 0, $00400000); { PM_QS_SENDMESSAGE }
       if not CheckForMutexes(AppLock) then begin
         if (process = 0) or (WaitForSingleObject(process, 0) = 0) then begin
           WasClosed := True;
-          if RecoveryJournalExists() then Result := 'Desktop or audio recovery is pending. Setup stopped to preserve the recovery data.';
+          if (not Removing) and RecoveryJournalExists() then Result := 'Desktop or audio recovery is pending. Setup stopped to preserve the recovery data.';
           Log('Previous Singularity process exited normally.');
           exit;
         end;
@@ -293,18 +327,24 @@ begin
           end;
         end;
         if not sent then begin
-          signal := OpenEvent(2, False, 'SingularityDesktop.UpdateRequest.v2');
+          if Removing then signal := OpenEvent(2, False, 'SingularityDesktop.RemoveRequest.v1')
+          else signal := OpenEvent(2, False, 'SingularityDesktop.UpdateRequest.v2');
           if signal <> 0 then begin
             eventSent := SetEvent(signal); CloseHandle(signal);
-            if eventSent then Log('Signaled the cooperative update event.');
+            if eventSent then begin
+              if Removing then Log('Signaled the cooperative removal event.')
+              else Log('Signaled the cooperative update event.');
+            end;
           end;
           closeMsg := RegisterWindowMessage('SingularityDesktop.GracefulUpdate.v1');
           if not GetVersionNumbersString(ExpandConstant('{app}\SingularityDesktop.exe'), version) then version := '';
           if (version = '') or (Pos('1.0.0', version) = 1) then closeMsg := $0010;
-          if eventSent then sent := True else sent := PostMessage(h, closeMsg, 0, 0);
+          if eventSent then sent := True
+          else if Removing then begin Result := 'The running app could not acknowledge safe removal. No files were removed.'; exit; end
+          else sent := PostMessage(h, closeMsg, 0, 0);
           Log('Shutdown message sent: ' + IntToStr(Ord(sent)));
         end;
-        if (i > 60) and not fallbackSent and not eventSent and not RecoveryJournalExists() then begin
+        if (not Removing) and (i > 60) and not fallbackSent and not eventSent and not RecoveryJournalExists() then begin
           fallbackSent := PostMessage(h, $0010, 0, 0);
           Log('Requested legacy graceful close after waiting for acknowledgement.');
         end;
@@ -323,7 +363,7 @@ begin
   if CurStep = ssPostInstall then begin
     UpdateStage('Finishing installation', 'Restoring your desktop and starting Singularity.', 100);
     if not StartupServiceReady then begin
-      if not WizardSilent() then MsgBox('High-priority startup could not be installed. The existing logon fallback remains available.', mbError, MB_OK);
+      if not WizardSilent() then MsgBox('High-priority startup could not be installed. Singularity will use standard Windows logon startup.', mbError, MB_OK);
     end;
     ApplyStartupChoice(); ResumePrevious();
   end;
@@ -341,10 +381,43 @@ begin
     (RegQueryStringValue(HKLM64, WebViewKey, 'pv', version) and (version <> '') and (version <> '0.0.0.0')) or
     (RegQueryStringValue(HKCU64, WebViewKey, 'pv', version) and (version <> '') and (version <> '0.0.0.0'));
 end;
+procedure CheckPayloadFile(relative: String);
+var path: String; handle: THandle;
+begin
+  path := ExpandConstant('{app}\') + relative;
+  if not FileExists(path) then exit;
+  { Request DELETE access to the existing file without deleting it. Share all
+    access and open the link itself if the file has become a reparse point. }
+  handle := OpenForRemoval(path, $10000, 7, 0, 3, $00200000, 0);
+  if handle = THandle(-1) then begin
+    Log('Payload preflight failed: ' + path);
+    RaiseException('Close any program using this file and retry. Windows could not grant removal access to ' + path);
+  end;
+  CloseHandle(handle);
+end;
+
+procedure CheckPayload();
+begin
+#ifndef PayloadChecks
+#define PayloadChecks "..\dist\payload-checks.iss"
+#endif
+#include PayloadChecks
+#ifdef ServiceDigest
+  if IsAdminInstallMode then CheckPayloadFile('SingularityStartupRemove.exe');
+#endif
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var code: Integer; oldMS, oldLS, newMS, newLS: Cardinal; v: String;
 begin
   Result := '';
+  if CompareText(RemoveBackslashUnlessRoot(ExpandConstant('{app}')), ExpandConstant('{autopf}\Singularity Interactive Desktop')) <> 0 then begin
+    Result := 'The installation directory must match the selected Windows scope.'; exit;
+  end;
+  if (IsAdminInstallMode and RegKeyExists(HKCU64, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A78224D5-254D-467A-9E7E-FD9971564A09}_is1')) or
+     ((not IsAdminInstallMode) and RegKeyExists(HKLM64, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A78224D5-254D-467A-9E7E-FD9971564A09}_is1')) then begin
+    Result := 'A different install scope already exists. Uninstall it first, keep your settings, then select the new scope.'; exit;
+  end;
   if UpdatePreview then begin Result := 'This installer preview cannot install files.'; exit; end;
   if GetVersionNumbers(ExpandConstant('{app}\SingularityDesktop.exe'), oldMS, oldLS) then begin
     if not GetVersionNumbers(ExpandConstant('{srcexe}'), newMS, newLS) then begin Result := 'Setup version could not be verified.'; exit; end;
@@ -367,41 +440,78 @@ begin
   end;
   if Result <> '' then exit;
 
-  UpdateStage('Preparing update', 'Checking the startup service before closing Singularity.', -1);
-  StartupServiceReady := EnsureStartupService();
-  if not StartupServiceReady and FileExists(ExpandConstant('{app}\SingularityDesktop.exe')) then begin
-    Result := 'The startup service could not be updated. Your current Singularity installation is unchanged. Approve the administrator prompt and retry.';
-    if ProgressWindow <> nil then MsgBox(Result, mbError, MB_OK);
-    exit;
-  end;
   UpdateStage('Preparing desktop', 'Saving settings and safely closing the previous version.', -1);
-  Result := StopRunningApp();
-end;
-function InitializeUninstall(): Boolean;
-var code: Integer; exe: String;
-begin
-  Result := False;
-  exe := ExpandConstant('{app}\SingularityDesktop.exe');
-  if CheckForMutexes('SingularityInteractiveDesktop-v3') then begin
-    MsgBox('Exit Singularity from its tray menu before uninstalling.', mbError, MB_OK); exit;
-  end;
-  if not FileExists(exe) then begin
-    MsgBox('Recovery executable is missing. Repair the installation before uninstalling.', mbError, MB_OK); exit;
-  end;
-  if not Exec(exe, '--uninstall-cleanup', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, code) then begin
-    MsgBox('Could not start Windows settings recovery. Uninstall cancelled.', mbError, MB_OK); exit;
-  end;
-  if code <> 0 then begin
-    MsgBox('Windows settings recovery was incomplete. Uninstall cancelled; your recovery data is retained.', mbError, MB_OK); exit;
-  end;
-  if FileExists(StartupServicePath()) then begin
-    if not ShellExec('runas', StartupServicePath(), '--remove', '', SW_HIDE, ewWaitUntilTerminated, code) or (code <> 0) then begin
-      MsgBox('The high-priority startup service could not be removed. Approve the administrator prompt and retry uninstall.', mbError, MB_OK); exit;
+  Result := StopRunningApp(False);
+  if Result = '' then begin
+    try
+      CheckPayload();
+    except
+      Result := GetExceptionMessage();
     end;
   end;
-  Result := True;
+  if Result <> '' then exit;
+  StartupServiceReady := True;
+  if WantsStartup() then StartupServiceReady := EnsureStartupService()
+  else Log('Startup disabled. Skipping machine-wide service installation.');
+end;
+function InitializeUninstall(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\SingularityDesktop.exe'));
+  if not Result then SuppressibleMsgBox('Repair the missing recovery executable before uninstalling.', mbError, MB_OK, IDOK);
 end;
 
-
-
-
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var code: Integer; exe, args, problem, remover: String; removeService, purge: Boolean;
+begin
+  { The built-in confirmation must run before any change to a running desktop. }
+  if CurUninstallStep = usPostUninstall then begin
+    if FileExists(ExpandConstant('{app}\SingularityDesktop.exe')) or FileExists(ExpandConstant('{app}\SingularityDesktop.dll')) then
+      SuppressibleMsgBox('Some application files are still locked. Check the uninstall log before retrying.', mbError, MB_OK, IDOK);
+    exit;
+  end;
+  if CurUninstallStep = usUninstall then begin
+    removeService := False;
+    purge := False;
+    if not UninstallSilent() then begin
+      code := MsgBox('Permanently remove Singularity settings, presets, logs and caches for ' + GetUserNameString() + '?' + #13#10 +
+        'Yes deletes these files. No keeps them for a future installation. Cancel leaves the app running.', mbConfirmation, MB_YESNOCANCEL or MB_DEFBUTTON2);
+      if code = IDCANCEL then Abort;
+      purge := code = IDYES;
+      if FileExists(StartupServicePath()) then begin
+        code := MsgBox('Remove the shared high-priority startup service for all Windows accounts? Windows may request administrator approval. Keep it if another account still uses it.', mbConfirmation, MB_YESNOCANCEL or MB_DEFBUTTON2);
+        if code = IDCANCEL then Abort;
+        removeService := code = IDYES;
+      end;
+    end;
+    CreateMutex('Global\SingularityDesktop-Removing-v1');
+    problem := StopRunningApp(True);
+    if problem <> '' then RaiseException(problem);
+    if CheckForMutexes(AppLock) then RaiseException('Singularity is still running. Removal cancelled.');
+    CheckPayload();
+    exe := ExpandConstant('{app}\SingularityDesktop.exe');
+    args := '--uninstall-cleanup';
+    if IsAdminInstallMode then args := args + ' --all-users';
+    if UninstallSilent() then args := args + ' --quiet';
+    if purge then args := args + ' --purge-confirmed';
+    if not Exec(exe, args + ' --preflight', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, code) or (code <> 0) then
+      RaiseException('Recovery or account validation failed. Application files have been retained.');
+    if RecoveryJournalExists() then RaiseException('Recovery remains pending. Removal cancelled.');
+    if removeService then begin
+      remover := StartupServicePath();
+#ifdef ServiceDigest
+      if IsAdminInstallMode then begin
+        remover := ExpandConstant('{app}\SingularityStartupRemove.exe');
+        if not FileExists(remover) or (CompareText(GetSHA256OfFile(remover), '{#ServiceDigest}') <> 0) then
+          RaiseException('Repair the service removal helper before uninstalling. Application files have been retained.');
+      end;
+#endif
+      if not ShellExec('runas', remover, '--remove', ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, code) or (code <> 0) then
+        RaiseException('The shared service could not be removed. Application files have been retained.');
+      if DirExists(ExtractFileDir(StartupServicePath())) then
+        MsgBox('Windows may need a restart to finish removing the startup launcher. Unrelated files in its folder will remain.', mbInformation, MB_OK);
+    end;
+    if not Exec(exe, args, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, code) or (code <> 0) then
+      RaiseException('Account cleanup is incomplete. Application files have been retained.');
+    if RecoveryJournalExists() then RaiseException('Recovery remains pending. Removal cancelled.');
+  end;
+end;

@@ -37,11 +37,11 @@ internal sealed class NativeGravityLayer:IDisposable {
   }
 
   if(waiting){var result=ctx.GetData(fence,IntPtr.Zero,0,AsyncGetDataFlags.DoNotFlush);if(result.Code==1){if(time-submitted>10)throw new TimeoutException("Procedural GPU frame stalled");return view!;}result.CheckError();waiting=false;completed++;frameSeconds=time-submitted;}
-  var key=s with{Events=default};
-  if(lastSettings==key&&(s.Paused||time<next))return view!;
+  var key=s;
+  if((ReferenceEquals(lastSettings,key)||lastSettings==key)&&(s.Paused||s.LightSpeed==0||time<next))return view!;
   lastSettings=key;next=time+1d/Math.Clamp(s.RenderFps,15,240);
   ctx.PSSetShaderResource(0,null!);
-  var p=new GravityParams{Width=n,Height=n,Top=s.Top?1:0,Clock=(float)phase,Temperature=s.Temperature,Brightness=s.Brightness/100f,Glow=s.Glow/100f,Activity=(float)s.GravityStrength,Steps=steps,Palette=s.PaletteId,DiscStyle=s.DiscStyleId,OrbitRows=8192};
+  var p=new GravityParams{Width=n,Height=n,Top=s.Top?1:0,Clock=(float)(phase%12),Temperature=s.Temperature,Brightness=s.Brightness/100f,Glow=s.Glow/100f,Activity=(float)s.GravityStrength,Steps=steps,Palette=s.PaletteId,DiscStyle=s.DiscStyleId,OrbitRows=8192};
   ctx.UpdateSubresource(in p,cb);ctx.IASetInputLayout(null!);ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);ctx.VSSetShader(vs);ctx.PSSetShader(ps);ctx.PSSetShaderResource(0,table!);ctx.PSSetConstantBuffer(0,cb);ctx.OMSetBlendState(opaque);ctx.OMSetRenderTargets(target!);ctx.RSSetViewport(new Viewport(0,0,n,n));ctx.Draw(3,0);ctx.PSSetShaderResource(0,null!);ctx.OMSetRenderTargets((ID3D11RenderTargetView)null!);
   ctx.End(fence);ctx.Flush();submitted=time;waiting=true;return view!;
  }

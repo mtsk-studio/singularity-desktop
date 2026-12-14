@@ -26,7 +26,7 @@ function starFilter(){const b=clamp(Number(s.starBrightness??100),0,200)/100;ret
 function discSpan(k=style){return k==="edge"?clamp(Number(s.discSpan??100),70,160)/100:1;}
 function displayDisk(W,H,k=style){const ang=k==="edge"?(Number(s.rotation)||0)*Math.PI/180:0,span=discSpan(k),ratio=k==="edge"?.62:1;const x=Math.abs(Math.cos(ang))*span+Math.abs(Math.sin(ang))*ratio,y=Math.abs(Math.sin(ang))*span+Math.abs(Math.cos(ang))*ratio;return Math.min(W*(s.size||28)/100,W*.96/Math.max(.01,x),H*.96/Math.max(.01,y));}
 function visualFilter(){
- const hue={original:0,amber:0,blue:172,violet:225,white:0,red:-32}[s.palette||"original"]??0;
+ const hue={original:0,amber:0,blue:172,aurora:115,violet:225,white:0,red:-32}[s.palette||"original"]??0;
  const temp=clamp(((s.temperature??5500)-5500)/6500,-1,1),shift=hue+temp*38;
  const bright=clamp(Number(s.brightness??100),25,160)/100,gl=clamp(Number(s.glow??100),0,200);
  const a=[];if(s.palette==="red")a.push("grayscale(1)","sepia(1)","saturate(3.2)","hue-rotate(-39deg)");else if(Math.abs(shift)>.1)a.push("hue-rotate("+shift+"deg)");if(s.palette==="white")a.push("saturate(0.08)");if(bright!==1||gl<100)a.push("brightness("+(bright*(gl<100?.65+.35*gl/100:1))+")");
@@ -205,7 +205,7 @@ function drawGravity(now){
  for(let i=0;i<count;i++){
   const t=(trailClock*.18*(.7+random(i+1200))+random(i+2000))%1,a=angle-trailClock*(.32+.18*random(i+1200))+random(i+5000)*Math.PI*2,r=regionSample(q,a).radius*disk*(.56+.38*(1-t)),x=W/2+Math.cos(a)*r,y=H/2+Math.sin(a)*r;
   if(!regionContains(q,x,y))continue;
-  const color=s.palette==="blue"?"130,185,255":s.palette==="violet"?"200,140,255":s.palette==="red"?"255,130,100":"255,218,155";
+  const color=s.palette==="aurora"?"109,255,184":s.palette==="blue"?"130,185,255":s.palette==="violet"?"200,140,255":s.palette==="red"?"255,130,100":"255,218,155";
   trailCtx.strokeStyle="rgba("+color+","+(strength*(.10+.40*Math.sin(t*Math.PI))).toFixed(3)+")";trailCtx.beginPath();trailCtx.moveTo(x,y);trailCtx.lineTo(x-Math.sin(a)*4,y+Math.cos(a)*4);trailCtx.stroke();
  }
  trailCtx.globalCompositeOperation="source-over";
@@ -238,7 +238,7 @@ function syncMotion(k,speed){
 }
 let push=false,feed=null,revision=-1,session=null;
 function applyState(q){if(!q.style)return;if(q.session&&q.session!==session){session=q.session;revision=-1;eventAssets.clear();sfx.stopAll();dirty=true;}if(Number.isFinite(q.revision)){if(q.revision<revision)return;revision=q.revision;}
- let now=performance.now();if(s.renderPaused&&!q.renderPaused){gpuLast=0;gpuLastPresent=0;gpuProgressTime=now;gpuSamples=[];gpuNextFrame=0;}s=q;if(!s.renderPaused)drawEnvironment(now);chooseStyle(s.style);if(s.holeEnabled!==false&&s.renderer!=="static"&&!s.batteryRestricted)syncMotion(style,style==="top"?s.topSpeed:s.edgeSpeed);sfx.configure(q.soundEnabled,q.soundVolume);last=now;renderMode();requestGpuPump();
+ let now=performance.now();if(s.renderPaused&&!q.renderPaused){restoreEnvironment();gpuLast=0;gpuLastPresent=0;gpuProgressTime=now;gpuSamples=[];gpuNextFrame=0;}s=q;if(!s.renderPaused)drawEnvironment(now);chooseStyle(s.style);if(s.holeEnabled!==false&&s.renderer!=="static"&&!s.batteryRestricted)syncMotion(style,style==="top"?s.topSpeed:s.edgeSpeed);sfx.configure(q.soundEnabled,q.soundVolume);last=now;renderMode();requestGpuPump();
  const list=Array.isArray(s.events)?s.events:(s.active?[s]:[]),ids=new Set(list.map(e=>e.eventId));
  for(const id of eventAssets.keys())if(!ids.has(id)){sfx.stopPrefix("icon:"+id+":");eventAssets.delete(id);}
  for(const e of list){let a=eventAssets.get(e.eventId);if(!a){const im=new Image();a={icon:im,glow:sprite(e.hue),start:e.eventStartMs||Date.now()-1000*(e.t||0)};eventAssets.set(e.eventId,a);if(e.icon){im.onload=()=>dirty=true;im.src=e.icon;}}}
@@ -323,14 +323,43 @@ function rasterLensedStars(pixels,positions,q){
  else for(let i=0;i<n;i++)draw(projectStar(positions,i,q));
 }
 function makeStarPositions(W,H){const positions=new Float32Array(10000*4);for(let i=0;i<10000;i++){const j=i*4;positions[j]=random(j+1)*W;positions[j+1]=random(j+2)*H;positions[j+2]=Math.round((.14+random(j+3)*.61)*255);positions[j+3]=random(j+4)>.975?1:0;}return positions;}
+// The browser can silently clear a static backing store while the independent
+// video and orbit passes keep presenting. Remember one opaque-enough source
+// pixel from each raster. Probe only this canvas, never the user's desktop.
+let starProbe=-1, nextStarProbe=0, probeContext=null;
+function checkStarSurface(now){
+ if(now<nextStarProbe)return;
+ nextStarProbe=now+5000;
+ if(starProbe<0||starInFlight||starScheduled||environmentRestorePending||
+    s.holeEnabled===false||!s.stars||s.batteryRestricted||s.renderer==='static'||
+    document.hidden||document.documentElement.classList.contains('devour-clean-capture'))return;
+ if(starsCanvas.width!==innerWidth||starsCanvas.height!==innerHeight){restoreEnvironment();return;}
+ if(starCtx.isContextLost?.())return;
+ if(!probeContext){
+  const sample=document.createElement('canvas');sample.width=sample.height=1;
+  probeContext=sample.getContext('2d',{willReadFrequently:true});
+ }
+ if(!probeContext||probeContext.isContextLost?.())return;
+ try{
+  const x=starProbe%innerWidth,y=Math.floor(starProbe/innerWidth);
+  probeContext.globalCompositeOperation='copy';
+  probeContext.drawImage(starsCanvas,x,y,1,1,0,0,1,1);
+  if(probeContext.getImageData(0,0,1,1).data[3]===0){
+   SingularitySpace.invalidateEnvironment();
+   restoreEnvironment();
+  }
+ }catch{probeContext=null;}
+}
 let starBuffer=null,starPixels=null,starPositions=null,starW=0,starH=0;
-function prepareStars(W,H){if(W===starW&&H===starH)return;starW=W;starH=H;starsCanvas.width=W;starsCanvas.height=H;starBuffer=starCtx.createImageData(W,H);starPixels=new Uint32Array(starBuffer.data.buffer);starPositions=makeStarPositions(W,H);}
+function prepareStars(W,H){if(W===starW&&H===starH&&starsCanvas.width===W&&starsCanvas.height===H)return;starW=W;starH=H;if(starsCanvas.width!==W||starsCanvas.height!==H){starsCanvas.width=W;starsCanvas.height=H;}starBuffer=starCtx.createImageData(W,H);starPixels=new Uint32Array(starBuffer.data.buffer);starPositions=makeStarPositions(W,H);}
 function starParams(W,H,disk){return {W,H,disk,angle:edgeAngle(),style,span:discSpan(),region:style==="edge"?stretchedRegion(discSpan()):starRegions.top,motion:s.holeEnabled!==false&&s.orbitStars===true&&!s.batteryRestricted&&s.renderer!=="static",n:Math.floor(clamp(Number(s.stars??260),0,10000))};}
 function updatePlainStars(W,H,n){const key=[W,H,n].join(':');if(key===plainKey)return;plainKey=key;plainCanvas.width=W;plainCanvas.height=H;const im=plainCtx.createImageData(W,H),px=new Uint32Array(im.data.buffer),pos=makeStarPositions(W,H);
  function put(x,y,a){if(x>=0&&y>=0&&x<W&&y<H){const j=y*W+x;if(a>(px[j]>>>24))px[j]=((Math.round(a)<<24)|0xF6E9E1)>>>0;}}
  for(let i=0;i<n;i++){const j=i*4,x=Math.floor(pos[j]),y=Math.floor(pos[j+1]),a=pos[j+2];put(x,y,a);if(pos[j+3]){put(x+1,y,a*.65);put(x,y+1,a*.65);put(x+1,y+1,a*.3);}}plainCtx.putImageData(im,0,0);
 }
-function drawStarsCPU(W,H,x,y,disk){const q=starParams(W,H,disk),key=[W,H,q.n,disk,style,s.rotation,q.span,q.motion].join(':');if(key===starKey)return;prepareStars(W,H);rasterLensedStars(starPixels,starPositions,q);starCtx.putImageData(starBuffer,0,0);starKey=key;}
+function drawStarsCPU(W,H,x,y,disk){const q=starParams(W,H,disk),key=[W,H,q.n,disk,style,s.rotation,q.span,q.motion].join(':');if(key===starKey)return;prepareStars(W,H);rasterLensedStars(starPixels,starPositions,q);starCtx.putImageData(starBuffer,0,0);starProbe=q.n?starPixels.findIndex(value=>(value>>>24)>=32):-1;starKey=key;
+ // The worker retains its own raster. Release the synchronous startup copy.
+ if(starWorker){starBuffer=starPixels=starPositions=null;starW=starH=0;}}
 let starWorker=null,starInFlight=false,starPending=null,starRequestId=0,starWorkerKey='',starSentAt=0,starWorkerUrl='';
 function fallbackStars(){
  if(starWorker)starWorker.terminate();starWorker=null;
@@ -342,18 +371,23 @@ function sendStars(q){
  starInFlight=true;starSentAt=performance.now();
  try{starWorker.postMessage(q);}catch{fallbackStars();}
 }
-function checkStarWorker(now){if(starWorker&&starInFlight&&now-starSentAt>5000)fallbackStars();}
+let lastEnvironmentFrame=0;
+function checkStarWorker(now){
+ // A suspended host can resume with cleared canvases and no restore event.
+ if(lastEnvironmentFrame && now-lastEnvironmentFrame>2500)restoreEnvironment();
+ lastEnvironmentFrame=now;
+ if(starWorker&&starInFlight&&now-starSentAt>5000)fallbackStars();}
 try{
  const src=[regionSample,regionContains,projectStar,moveMarkedStar,rasterLensedStars].map(f=>f.toString()).join(';')+';('+function(){
   let buf,pixels,positions,W0=0,H0=0,canvas,ctx;
   const random=i=>{let x=Math.sin((i%400000)*127.1+311.7)*43758.5453;return x-Math.floor(x);};
   self.onmessage=({data:q})=>{const {W,H,id}=q;
    if(W!==W0||H!==H0){W0=W;H0=H;canvas=new OffscreenCanvas(W,H);ctx=canvas.getContext('2d');buf=ctx.createImageData(W,H);pixels=new Uint32Array(buf.data.buffer);positions=new Float32Array(10000*4);for(let i=0;i<10000;i++){const j=i*4;positions[j]=random(j+1)*W;positions[j+1]=random(j+2)*H;positions[j+2]=Math.round((.14+random(j+3)*.61)*255);positions[j+3]=random(j+4)>.975?1:0;}}
-   rasterLensedStars(pixels,positions,q);ctx.putImageData(buf,0,0);const bitmap=canvas.transferToImageBitmap();self.postMessage({id,W,H,bitmap},[bitmap]);
+   rasterLensedStars(pixels,positions,q);ctx.putImageData(buf,0,0);const bitmap=canvas.transferToImageBitmap();self.postMessage({id,W,H,bitmap,probe:q.n?pixels.findIndex(value=>(value>>>24)>=32):-1},[bitmap]);
   };
  }.toString()+')()';
  if(typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'){starWorkerUrl=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));starWorker=new Worker(starWorkerUrl);starWorker.onmessage=({data:q})=>{if(!starWorker){q.bitmap?.close();return;}starInFlight=false;try{
-  if(q.id===starRequestId){if(starsCanvas.width!==q.W||starsCanvas.height!==q.H){starsCanvas.width=q.W;starsCanvas.height=q.H;}starCtx.clearRect(0,0,q.W,q.H);starCtx.drawImage(q.bitmap,0,0);}q.bitmap.close();
+  if(q.id===starRequestId&&q.W===innerWidth&&q.H===innerHeight){if(starsCanvas.width!==q.W||starsCanvas.height!==q.H){starsCanvas.width=q.W;starsCanvas.height=q.H;}starCtx.save();try{starCtx.globalCompositeOperation='copy';starCtx.drawImage(q.bitmap,0,0);starProbe=q.probe;starKey=starWorkerKey;}finally{starCtx.restore();}}q.bitmap.close();
   if(starPending){const p=starPending;starPending=null;sendStars(p);}}catch{q.bitmap?.close();fallbackStars();}};
   starWorker.onerror=fallbackStars;starWorker.onmessageerror=fallbackStars;}
 }catch(e){starWorker=null;if(starWorkerUrl)URL.revokeObjectURL(starWorkerUrl);starWorkerUrl='';}
@@ -379,7 +413,7 @@ function drawOrbitStars(now){
  rasterLensedStars(orbitPixels,null,{...q,animated:true,candidates:orbitList,seconds:orbitPhase,bounds:orbitBounds,pixelMask:orbitMask});
  orbitCtx.putImageData(orbitImage,orbitBounds.x,orbitBounds.y);
 }
-function drawStars(W,H,x,y,disk){if(s.holeEnabled===false)updatePlainStars(W,H,starParams(W,H,disk).n);else if(plainKey){plainCanvas.width=plainCanvas.height=1;plainKey="";}plainCanvas.style.display=s.holeEnabled===false?"block":"";starsCanvas.style.display=s.holeEnabled===false?"none":"";if(s.holeEnabled===false)return;if(!starWorker)return drawStarsCPU(W,H,x,y,disk);if(!starKey)drawStarsCPU(W,H,x,y,disk);const p=starParams(W,H,disk),key=[W,H,p.n,disk,style,s.rotation,p.span,p.motion].join(':');if(key===starWorkerKey)return;starWorkerKey=key;const q={...p,id:++starRequestId};if(starInFlight){starPending=q;return;}sendStars(q);}
+function drawStars(W,H,x,y,disk){if(s.holeEnabled===false)updatePlainStars(W,H,starParams(W,H,disk).n);else if(plainKey){plainCanvas.width=plainCanvas.height=1;plainKey="";}plainCanvas.style.display=s.holeEnabled===false?"block":"";starsCanvas.style.display=s.holeEnabled===false?"none":"";if(s.holeEnabled===false)return;if(!starWorker)return drawStarsCPU(W,H,x,y,disk);if(!starKey){drawStarsCPU(W,H,x,y,disk);starWorkerKey=starKey;return;}const p=starParams(W,H,disk),key=[W,H,p.n,disk,style,s.rotation,p.span,p.motion].join(':');if(key===starWorkerKey)return;starWorkerKey=key;const q={...p,id:++starRequestId};if(starInFlight){starPending=q;return;}sendStars(q);}
 // Static wallpaper generated from the same star rasterizer, media frame and alpha mask.
  // Never include the desktop, icons, capture ring, or animation/effect canvases.
  window.createStaticFallback=function(expected){
@@ -403,13 +437,13 @@ function drawStars(W,H,x,y,disk){if(s.holeEnabled===false)updatePlainStars(W,H,s
  function drawEnvironment(now,force=false){
   const W=innerWidth,H=innerHeight,enabled=s.realisticSpace||s.spaceDebris;
   if(!enabled){if(environmentKey!=='off'){environmentCanvas.style.display='none';environmentCanvas.width=1;environmentCanvas.height=1;rockCanvas.style.display='none';rockCanvas.width=rockCanvas.height=1;environmentKey='off';environmentBackgroundKey='';}if(!rocksTransferred&&!environmentField.W)environmentField.advance(W,H,s,displayDisk(W,H),0);environmentTick=-1;return;}
-  const q=SingularitySpace.stats(s),frozen=q.static||Number(s.debrisDrift??35)===0,key=[W,H,s.stars,s.realisticSpace,s.spaceDebris,s.debrisDensity,s.debrisSize,s.debrisDrift,s.spaceDust,q.static,style,s.size,s.radiusRatio].join(':');
+  const q=SingularitySpace.stats(s),frozen=q.static||Number(s.debrisDrift??35)===0,key=[W,H,s.stars,s.realisticSpace,s.spaceDebris,s.debrisDensity,s.debrisSize,s.debrisDrift,s.spaceDust,s.palette,q.static,style,s.size,s.radiusRatio].join(':');
   if(!force&&key===environmentKey&&(frozen||!q.rocks||environmentTick>=0&&now-environmentTick<50))return;
   const dt=!frozen&&!rocksTransferred&&environmentTick>=0?Math.min(.1,Math.max(0,(now-environmentTick)/1000)):0;environmentTime+=dt;
   environmentTick=now;environmentKey=key;
   const disk=displayDisk(W,H);
   if(s.realisticSpace&&q.density>0){
-   const backgroundKey=[W,H,s.stars,s.spaceDust,disk].join(':');
+   const backgroundKey=[W,H,s.stars,s.spaceDust,s.palette,disk].join(':');
    if(environmentBackgroundKey!==backgroundKey||environmentCanvas.width!==W||environmentCanvas.height!==H){
     if(environmentCanvas.width!==W||environmentCanvas.height!==H){environmentCanvas.width=W;environmentCanvas.height=H;}
     environmentCtx.clearRect(0,0,W,H);SingularitySpace.ambient(environmentCtx,W,H,s,environmentTime,disk,null,0,true);environmentBackgroundKey=backgroundKey;
@@ -701,7 +735,7 @@ function vibrateHole(running,disk){
  const key=[style,scale,rotation,discSpan(),dx,dy,V[style]?.dataset.motion].join(':');if(key===vibrationKey)return;vibrationKey=key;
  const a=mediaAnchor[style]||[.5,.5],ax=a[0]*100,ay=a[1]*100;const tr='translate(-'+ax+'%,-'+ay+'%) translate('+dx+'px,'+dy+'px) scale('+scale+') rotate('+rotation+'deg) scaleX('+discSpan()+')';v.style.transform=P[style].style.transform=tr;
 }
-function frame(now){if(s.renderPaused&&!s.active&&!s.hold)setTimeout(()=>requestAnimationFrame(frame),250);else if(s.renderer==="static"&&!s.active&&!s.hold&&!(s.gravityStrength>0))setTimeout(()=>requestAnimationFrame(frame),100);else requestAnimationFrame(frame);gpuHealth(now);if(s.renderPaused&&!s.active&&!s.hold){gpuLast=now;gpuProgressTime=now;orbitLast=now;trailLast=now;gpuLast=now;gpuProgressTime=now;if(gpu)gpu.lastSubmissionAt=now;return;}const cap=clamp(Number(s.renderFps??30),15,1000),interval=1000/cap;if(frameCap!==cap||now-frameLast>250){frameCap=cap;frameLast=now-interval;}if(now-frameLast<interval-1.2)return;frameLast=Math.min(now,frameLast+interval);renderMode();checkStarWorker(now);renderRealtime(now);drawEnvironment(now);drawOrbitStars(now);drawGravity(now);const dpr=s.batteryRestricted||s.gpuQuality==="1080p"?1:Math.min(2,Math.max(1,devicePixelRatio||1)),bw=Math.round(innerWidth*dpr),bh=Math.round(innerHeight*dpr);if(c.width!==bw||c.height!==bh){c.width=bw;c.height=bh;g.setTransform(dpr,0,0,dpr,0,0);g.imageSmoothingQuality="high";dirty=true;updateVisuals();}
+function frame(now){if(s.renderPaused&&!s.active&&!s.hold)setTimeout(()=>requestAnimationFrame(frame),250);else if(s.renderer==="static"&&!s.active&&!s.hold&&!(s.gravityStrength>0))setTimeout(()=>requestAnimationFrame(frame),100);else requestAnimationFrame(frame);gpuHealth(now);if(s.renderPaused&&!s.active&&!s.hold){gpuLast=now;gpuProgressTime=now;orbitLast=now;trailLast=now;gpuLast=now;gpuProgressTime=now;if(gpu)gpu.lastSubmissionAt=now;return;}const cap=clamp(Number(s.renderFps??30),15,1000),interval=1000/cap;if(frameCap!==cap||now-frameLast>250){frameCap=cap;frameLast=now-interval;}if(now-frameLast<interval-1.2)return;frameLast=Math.min(now,frameLast+interval);renderMode();checkStarWorker(now);checkStarSurface(now);renderRealtime(now);drawEnvironment(now);drawOrbitStars(now);drawGravity(now);const dpr=s.batteryRestricted||s.gpuQuality==="1080p"?1:Math.min(2,Math.max(1,devicePixelRatio||1)),bw=Math.round(innerWidth*dpr),bh=Math.round(innerHeight*dpr);if(c.width!==bw||c.height!==bh){c.width=bw;c.height=bh;g.setTransform(dpr,0,0,dpr,0,0);g.imageSmoothingQuality="high";dirty=true;updateVisuals();}
  const list=Array.isArray(s.events)?s.events:(s.active?[s]:[]),stamp=Date.now(),running=[];
  for(const e of list){const a=eventAssets.get(e.eventId);if(!a)continue;const t=Math.max(0,stamp-a.start)/1000;if(t<(e.duration??5.5))running.push([e,a,t]);}
  const active=running.length>0;if(!dirty&&!active&&!wasActive)return;if(!dirty&&active&&now-drawn<16)return;dirty=false;drawn=now;wasActive=active;
@@ -733,6 +767,31 @@ const startupPresentTimer=setInterval(()=>{
  // Allow a compositor turn without depending on offscreen requestAnimationFrame scheduling.
  setTimeout(()=>chrome.webview.postMessage("startup-presentable"),50);
 },50);
+// Static canvases can lose their backing stores while video and orbital stars
+// continue to animate. Invalidate pending worker results as well as raster keys.
+let environmentRestorePending=false;
+window.restoreWallpaperEnvironment=restoreEnvironment;
+function restoreEnvironment(){
+ if(environmentRestorePending)return;
+ environmentRestorePending=true;
+ requestAnimationFrame(()=>{
+  environmentRestorePending=false;
+  if(!innerWidth||!innerHeight)return;
+  ++starRequestId;starPending=null;
+  starWorkerKey=starKey=plainKey=layoutKey=environmentKey=environmentBackgroundKey='';
+  environmentTick=-1;orbitDrawn=-Infinity;orbitLast=0;
+  const W=innerWidth,H=innerHeight,disk=displayDisk(W,H),now=performance.now();
+  if(s.holeEnabled===false)updatePlainStars(W,H,starParams(W,H,disk).n);
+  else drawStarsCPU(W,H,W/2,H/2,disk);
+  // No second upload for the same geometry after the synchronous repaint.
+  starWorkerKey=starKey;
+  drawOrbitStars(now);drawEnvironment(now,true);updateVisuals();dirty=true;
+ });
+}
+for(const layer of [starsCanvas,plainCanvas,orbitCanvas,environmentCanvas,rockCanvas])
+ layer.addEventListener('contextrestored',()=>{SingularitySpace.invalidateEnvironment();restoreEnvironment();});
+window.addEventListener('pageshow',restoreEnvironment);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)restoreEnvironment();});
 function resume(){dirty=true;poll(true);for(const v of Object.values(V)){const h=videoHealth(v);h.checked=-Infinity;h.progress=performance.now();h.time=NaN;}renderPolicyKey='';renderMode();}document.addEventListener("visibilitychange",resume);window.addEventListener("focus",resume);window.addEventListener("pageshow",resume);setInterval(()=>{if(s.active||performance.now()-last>15000)poll(true)},750);let wasActive=false;chooseStyle("edge");updateVisuals();if(window.chrome&&chrome.webview){chrome.webview.addEventListener("message",e=>{try{applyState(typeof e.data==="string"?JSON.parse(e.data):e.data)}catch{}});chrome.webview.postMessage("ready");}else{setInterval(poll,30);poll();connectPush();}requestAnimationFrame(frame);
 </script></body></html>
 

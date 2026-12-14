@@ -69,7 +69,7 @@ function setupCPU(){
 try{backend=gl?setupGPU():setupCPU();}catch(e){const replacement=document.createElement('canvas');replacement.id='fx';canvas.replaceWith(replacement);canvas=replacement;backend=setupCPU();}
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();send('error:GPU context lost')});
 function discColor(extra=1){if(config?.disc?.kind==="gpu")return Math.abs(extra-1)>.001?"brightness("+extra+")":"none";
- const hue={original:0,amber:0,blue:172,violet:225,white:0,red:-32}[config?.palette||"original"]??0;
+ const hue={original:0,amber:0,blue:172,aurora:115,violet:225,white:0,red:-32}[config?.palette||"original"]??0;
  const temp=clamp(((config?.temperature??5500)-5500)/6500,-1,1),shift=hue+temp*38;
  const bright=clamp(Number(config?.brightness??100),25,160)/100,gl=clamp(Number(config?.glow??100),0,200);
  const a=[];if(Math.abs(shift)>.1)a.push("hue-rotate("+shift+"deg)");if(config?.palette==="white")a.push("saturate(0.08)");

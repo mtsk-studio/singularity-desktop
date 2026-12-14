@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,8 +22,14 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
-      - name: Test wallpaper renderer
-        run: node --test RegressionTests/media-recovery.test.cjs
+      - name: Verify distribution, media inventory and compiled shaders
+        shell: pwsh
+        run: |
+          ./Release/Test-Distribution.ps1
+          ./NativeGpuVideo/Verify-NativeRenderer.ps1 -ShadersOnly
+          git diff --exit-code -- NativeGpuVideo/Shaders
+      - name: Test wallpaper renderer and npm installer
+        run: node --test RegressionTests/media-recovery.test.cjs RegressionTests/distribution.test.cjs
       - name: Test native settings and startup recovery
         run: dotnet run --project RegressionTests/NativeRegression/NativeRegression.csproj -c Release
       - name: Locate Inno Setup 6
@@ -30,7 +38,7 @@ jobs:
           $paths = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe")
           $iscc = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (!$iscc) {
-            choco install innosetup --yes --no-progress
+            winget install --id JRSoftware.InnoSetup --exact --source winget --silent --accept-package-agreements --accept-source-agreements
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
             $iscc = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
           }
@@ -60,46 +68,3 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Verify and publish installer
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          version="${TAG#v}"
-          grep -q "<Version>$version</Version>" SingularityDesktop/SingularityDesktop.csproj
-          notes="Release/$TAG-notes.md"
-          test -s "$notes"
-          gh run download "$RUN_ID" --name singularity-windows-x64 --dir release-assets
-          test -s release-assets/Singularity-Setup.exe
-          test -s release-assets/SHA256SUMS.txt
-          python3 -c 'import pathlib,re,hashlib; p=pathlib.Path("release-assets"); m=re.fullmatch(r"([A-Fa-f0-9]{64})[ \t]+\*?Singularity-Setup\.exe\s*", (p/"SHA256SUMS.txt").read_text()); assert m and hashlib.file_digest((p/"Singularity-Setup.exe").open("rb"),"sha256").hexdigest()==m[1].lower()'
-          if gh release view "$TAG" --json databaseId >/dev/null 2>&1; then
-            # Update the existing release in place. Keep its identity, tag and download URLs.
-            gh release view "$TAG" --json isImmutable --jq '.isImmutable' | grep -qx false
-            gh release upload "$TAG" release-assets/Singularity-Setup.exe release-assets/SHA256SUMS.txt --clobber
-            gh release edit "$TAG" --notes-file "$notes"
-          else
-            gh release create "$TAG" release-assets/Singularity-Setup.exe release-assets/SHA256SUMS.txt --verify-tag --draft --title "Singularity Interactive Desktop $TAG" --notes-file "$notes"
-          fi
-          expected="$(sha256sum release-assets/Singularity-Setup.exe | cut -d ' ' -f1)"
-          actual="$(gh release view "$TAG" --json assets --jq '.assets[] | select(.name == "Singularity-Setup.exe") | .digest')"
-          test "$actual" = "sha256:$expected"
-          gh release view "$TAG" --json assets --jq '.assets[].name' | sort > uploaded.txt
-          printf 'SHA256SUMS.txt\nSingularity-Setup.exe\n' | diff - uploaded.txt
-          gh release edit "$TAG" --draft=false --latest

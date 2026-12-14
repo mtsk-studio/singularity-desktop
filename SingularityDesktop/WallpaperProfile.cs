@@ -46,7 +46,7 @@ internal sealed class WallpaperProfile : IViewAppearance {
  public bool IconSoundEnabled {get;set;}=true;
  public int IconSoundVolume {get;set;}=65;
  public bool Enabled {get;set;}
- public static string[] Palettes=>["original","amber","blue","violet","white","red"];
+ public static string[] Palettes=>["original","amber","blue","violet","white","red","aurora"];
  public static string[] DiscStyles=>["standard","thin","turbulent","photon"];
  public static string[] Renderers=>["video","static","procedural","auto"];
  public static string[] Qualities=>["720p","1080p","1440p","4k","8k","16k"];

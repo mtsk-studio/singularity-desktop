@@ -1,21 +1,179 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
-    <OutputType>WinExe</OutputType><ApplicationIcon>WebWallpaper\app.ico</ApplicationIcon>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>WebWallpaper\app.ico</ApplicationIcon>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <Nullable>enable</Nullable><Version>1.1.0</Version><ApplicationManifest>app.manifest</ApplicationManifest><AssemblyTitle>Singularity Interactive Desktop</AssemblyTitle><Product>Singularity Interactive Desktop</Product><Description>Interactive black-hole desktop wallpaper for Windows</Description><ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <UseWindowsForms>true</UseWindowsForms><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <Version>1.2.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyTitle>Singularity Interactive Desktop</AssemblyTitle>
+    <Product>Singularity Interactive Desktop</Product>
+    <Description>Interactive black-hole desktop wallpaper for Windows</Description>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
-
-<ItemGroup><PackageReference Include="Vortice.Direct3D11" Version="3.8.3"/><PackageReference Include="Vortice.MediaFoundation" Version="3.8.3"/><PackageReference Include="Vortice.DXGI" Version="3.8.3"/><Compile Include="..\NativeGpuVideo\NativeCinematicTimeline.cs;..\NativeGpuVideo\NativeGpuReadback.cs;..\NativeGpuVideo\NativeCinematicScene.cs;..\NativeGpuVideo\NativeRuptureLayer.cs;..\NativeGpuVideo\CinematicDiscLayer.cs;..\NativeGpuVideo\NativeMatterRenderer.cs;..\NativeGpuVideo\NativeTiledGravity.cs;..\NativeGpuVideo\NativeGravityLayer.cs;..\NativeGpuVideo\GravitySmoke.cs;..\NativeGpuVideo\NativeIconAudio.cs;..\NativeGpuVideo\NativeIconPaths.cs;..\NativeGpuVideo\NativeIconLayer.cs;..\NativeGpuVideo\NativeEffectBatch.cs;..\NativeGpuVideo\NativeGravityTrails.cs;..\NativeGpuVideo\SceneSettings.cs;..\NativeGpuVideo\SceneCompositor.cs;..\NativeGpuVideo\NativeStarRaster.cs;..\NativeGpuVideo\NativeSpaceAssets.cs;..\NativeGpuVideo\NativeRockField.cs;..\NativeGpuVideo\RockLayer.cs" Link="Native\%(Filename)%(Extension)"/><Content Include="..\NativeGpuVideo\Shaders\CinematicDisc.vs.cso;..\NativeGpuVideo\Shaders\CinematicDisc.ps.cso;..\NativeGpuVideo\Shaders\VoidDepth.vs.cso;..\NativeGpuVideo\Shaders\VoidDepth.ps.cso;..\NativeGpuVideo\Shaders\Rupture.vs.cso;..\NativeGpuVideo\Shaders\Rupture.ps.cso;..\NativeGpuVideo\Shaders\DevourMatter.vs.cso;..\NativeGpuVideo\Shaders\DevourMatter.ps.cso;..\NativeGpuVideo\Shaders\Copy.vs.cso;..\NativeGpuVideo\Shaders\Copy.ps.cso;..\NativeGpuVideo\Shaders\Gravity.vs.cso;..\NativeGpuVideo\Shaders\Gravity.ps.cso;..\NativeGpuVideo\Shaders\Effects.vs.cso;..\NativeGpuVideo\Shaders\Effects.ps.cso;..\NativeGpuVideo\Shaders\Scene.vs.cso;..\NativeGpuVideo\Shaders\Scene.bg.cso;..\NativeGpuVideo\Shaders\Scene.hole.cso;..\NativeGpuVideo\Shaders\Scene.blurx.cso;..\NativeGpuVideo\Shaders\Scene.blury.cso;..\NativeGpuVideo\Shaders\Scene.detail.cso;..\NativeGpuVideo\Shaders\Rocks.vs.cso;..\NativeGpuVideo\Shaders\Rocks.ps.cso" Link="NativeShaders\%(Filename)%(Extension)"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content></ItemGroup><ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3719.77" /><Content Include="WebWallpaper\index-v18-devour.html;WebWallpaper\devour-cinematic.html;WebWallpaper\close-hole-frames.bin;WebWallpaper\*-fast.webm;WebWallpaper\*-quarter.mp4;WebWallpaper\*-half.mp4;WebWallpaper\*-smooth.mp4;WebWallpaper\*-preview.jpg;WebWallpaper\*-star-mask.png;WebWallpaper\app.ico;WebWallpaper\app-icon.png;WebWallpaper\singularity-audio.js;WebWallpaper\void-depth.js;WebWallpaper\space-environment.js;WebWallpaper\rupture-volume-atlas.png;WebWallpaper\gravity-renderer.js;WebWallpaper\audio\CREDITS.txt;WebWallpaper\audio\*.wav"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content><Content Include="..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content><Content Include="..\LICENSE" Link="LICENSE"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content></ItemGroup><Target Name="RemoveUnusedWebViewWpf" BeforeTargets="ResolveAssemblyReferences"><ItemGroup><Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" /></ItemGroup></Target></Project>
-
-
-
-
-
-
-
-
-
-
+  <ItemGroup>
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.MediaFoundation" Version="3.8.3" />
+    <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
+    <Compile Include="..\NativeGpuVideo\NativeCinematicTimeline.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeGpuReadback.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeCinematicScene.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeRuptureLayer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\CinematicDiscLayer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeMatterRenderer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeTiledGravity.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeGravityLayer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\GravitySmoke.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeIconAudio.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeIconPaths.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeIconLayer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeEffectBatch.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeGravityTrails.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\SceneSettings.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\SceneCompositor.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeStarRaster.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeSpaceAssets.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeRockField.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\RockLayer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Content Include="..\NativeGpuVideo\Shaders\CinematicDisc.vs.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\CinematicDisc.ps.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\VoidDepth.vs.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\VoidDepth.ps.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Rupture.vs.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Rupture.ps.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\DevourMatter.vs.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\DevourMatter.ps.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Copy.vs.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Copy.ps.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Gravity.vs.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Gravity.ps.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Effects.vs.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Effects.ps.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Scene.vs.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Scene.bg.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Scene.hole.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Scene.blurx.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Scene.blury.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Scene.detail.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Rocks.vs.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\NativeGpuVideo\Shaders\Rocks.ps.cso" Link="NativeShaders\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3719.77" />
+    <Content Include="WebWallpaper\index-v18-devour.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\devour-cinematic.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\close-hole-frames.bin">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\*-fast.webm">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\*-quarter.mp4">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\*-half.mp4">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\*-smooth.mp4">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\*-preview.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\*-star-mask.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\app.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\app-icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\singularity-audio.js">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\void-depth.js">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\space-environment.js">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\rupture-volume-atlas.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\gravity-renderer.js">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\audio\CREDITS.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="WebWallpaper\audio\*.wav">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\LICENSE" Link="LICENSE">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <Target Name="RemoveUnusedWebViewWpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NativeRegression" />
+  </ItemGroup>
+</Project>

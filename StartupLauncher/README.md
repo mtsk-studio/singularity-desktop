@@ -1,7 +1,10 @@
 ﻿# Singularity high-priority startup
 
 One user preference: start with Windows, or do not start automatically.
-The installer provisions a native automatic Windows service by default.
+Interactive setup requests the shared service only when startup is selected.
+Silent setup honors /STARTUP=on or /STARTUP=off and otherwise follows the existing Run registration.
+Declining elevation leaves per-user fallback startup available. Uninstall validates recovery and registration ownership before attempting service removal. Personal startup entries are cleared during account cleanup.
+Shared service removal is a separate, default-No choice for all users. Silent uninstall retains it. All-users setup places a separately named copy of the compiled service in the protected application directory. The uninstaller verifies this removal helper against its build-time SHA-256 and runs it outside the service directory so that the service image can be removed immediately. Per-user installs keep the elevation path through the protected service executable. Windows may finish deleting a mapped image and the empty directory at reboot. Unrelated files are retained.
 Its interactive launch is gated by the user's Run opt-in and StartupApproved.
 There is no normal/high priority selector. The existing task and Run routes
 remain emergency fallback paths when administrator consent is declined or

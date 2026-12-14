@@ -27,10 +27,15 @@ internal static class DesktopIntegration {
  // Secondary, one-shot, current-user logon route. No elevation, service, or relaunch
  // after explicit Exit. The process checks both opt-in and Windows startup approval.
  static string StartupTaskName=>"SingularityInteractiveDesktop-"+System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
- internal static void SyncStartupTask(bool enabled){
+ internal static void SyncStartupTask(bool enabled,bool validateOnly=false){
   var type=Type.GetTypeFromProgID("Schedule.Service")??throw new InvalidOperationException("Task Scheduler unavailable.");
   dynamic service=Activator.CreateInstance(type)!;service.Connect();dynamic folder=service.GetFolder("\\");
-  if(!enabled){try{folder.DeleteTask(StartupTaskName,0);}catch(Exception ex) when(unchecked((uint)ex.HResult)==0x80070002){}return;}
+  if(!enabled){try{
+    dynamic task = folder.GetTask(StartupTaskName);
+    dynamic actions=task.Definition.Actions;
+    if((int)actions.Count!=1 || !string.Equals((string)actions.Item(1).Path,Environment.ProcessPath,StringComparison.OrdinalIgnoreCase) || (string)actions.Item(1).Arguments!="--startup")
+        throw new IOException("A different task uses the Singularity startup name. It was retained.");
+    if(!validateOnly)folder.DeleteTask(StartupTaskName,0);}catch(Exception ex) when(unchecked((uint)ex.HResult)==0x80070002){}return;}
   var exe=Environment.ProcessPath??throw new InvalidOperationException("Executable path unavailable.");
   var user=System.Security.Principal.WindowsIdentity.GetCurrent().Name;
   try{dynamic old=folder.GetTask(StartupTaskName);dynamic oldDef=old.Definition;dynamic oldAction=oldDef.Actions.Item(1);if((bool)old.Enabled&&string.Equals((string)oldAction.Path,exe,StringComparison.OrdinalIgnoreCase)&&(string)oldAction.Arguments=="--startup"&&(int)oldDef.Principal.RunLevel==0&&(int)oldDef.Settings.Priority==4&&((string)oldDef.Triggers.Item(1).Delay is "" or "PT0S"))return;}catch(Exception ex) when(unchecked((uint)ex.HResult)==0x80070002){}

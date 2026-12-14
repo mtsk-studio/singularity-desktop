@@ -167,7 +167,15 @@ static int Manage(bool remove){
   if(GetFileAttributesW(dir.c_str())!=INVALID_FILE_ATTRIBUTES){
    if(!ProtectedPath(dir,true))return ERROR_ACCESS_DENIED;
    if(GetFileAttributesW(exe.c_str())!=INVALID_FILE_ATTRIBUTES){if(!ProtectedPath(exe,false))return ERROR_ACCESS_DENIED;if(!DeleteFileW(exe.c_str())){auto retired=dir+L"\\retired-"+std::to_wstring(GetCurrentProcessId())+L".exe";if(!MoveFileExW(exe.c_str(),retired.c_str(),MOVEFILE_WRITE_THROUGH)||!MoveFileExW(retired.c_str(),nullptr,MOVEFILE_DELAY_UNTIL_REBOOT))return ERROR_ACCESS_DENIED;}}
-   RemoveDirectoryW(dir.c_str());
+   // The running removal helper may itself be scheduled for deletion at reboot.
+   // Windows only removes the directory if it is empty after pending file removals.
+   if(!RemoveDirectoryW(dir.c_str())){
+    DWORD failure=GetLastError();
+    if(failure!=ERROR_DIR_NOT_EMPTY&&failure!=ERROR_SHARING_VIOLATION&&failure!=ERROR_ACCESS_DENIED)
+     return static_cast<int>(failure);
+    if(!MoveFileExW(dir.c_str(),nullptr,MOVEFILE_DELAY_UNTIL_REBOOT))
+     return static_cast<int>(GetLastError());
+   }
   }return 0;
  }
  if(GetFileAttributesW(dir.c_str())==INVALID_FILE_ATTRIBUTES){

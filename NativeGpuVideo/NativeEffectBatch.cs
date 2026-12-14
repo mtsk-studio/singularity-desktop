@@ -8,7 +8,7 @@ namespace Singularity.NativeGpuVideo;
 internal sealed class NativeEffectBatch:IDisposable {
  [StructLayout(LayoutKind.Sequential)]
  struct Vertex {public float X,Y,U,V,R,G,B,A;}
- const int Capacity=32768;
+ readonly int capacity;
  readonly int w,h;
  readonly ID3D11Device dev;readonly ID3D11DeviceContext ctx;
  readonly ID3D11VertexShader vs;readonly ID3D11PixelShader ps;
@@ -16,13 +16,15 @@ internal sealed class NativeEffectBatch:IDisposable {
  readonly ID3D11BlendState additive,normal;readonly ID3D11RasterizerState raster;
  readonly ID3D11SamplerState sampler;readonly ID3D11Texture2D white,disc;
  readonly ID3D11ShaderResourceView whiteView,discView;
- readonly List<Vertex> vertices=new(Capacity);
+ readonly List<Vertex> vertices;
  ID3D11ShaderResourceView? texture;bool add;
- internal NativeEffectBatch(ID3D11Device dev,ID3D11DeviceContext ctx,string root,int w,int h){
+ internal NativeEffectBatch(ID3D11Device dev,ID3D11DeviceContext ctx,string root,int w,int h,int capacity=32768){
+  if(capacity<18 || capacity>32768)throw new ArgumentOutOfRangeException(nameof(capacity));
+  this.capacity=capacity;vertices=new List<Vertex>(capacity);
   this.dev=dev;this.ctx=ctx;this.w=w;this.h=h;
   var bytes=File.ReadAllBytes(Path.Combine(root,"Effects.vs.cso"));vs=dev.CreateVertexShader(bytes);ps=dev.CreatePixelShader(File.ReadAllBytes(Path.Combine(root,"Effects.ps.cso")));
   layout=dev.CreateInputLayout(new[]{new InputElementDescription("POSITION",0,Format.R32G32_Float,0,0),new InputElementDescription("TEXCOORD",0,Format.R32G32_Float,8,0),new InputElementDescription("COLOR",0,Format.R32G32B32A32_Float,16,0)},bytes);
-  buffer=dev.CreateBuffer(Capacity*32,BindFlags.VertexBuffer,ResourceUsage.Dynamic,CpuAccessFlags.Write);
+  buffer=dev.CreateBuffer((uint)capacity*32,BindFlags.VertexBuffer,ResourceUsage.Dynamic,CpuAccessFlags.Write);
   additive=dev.CreateBlendState(new BlendDescription(Blend.One,Blend.One));normal=dev.CreateBlendState(BlendDescription.AlphaBlend);raster=dev.CreateRasterizerState(RasterizerDescription.CullNone);
   sampler=dev.CreateSamplerState(new SamplerDescription(Filter.MinMagMipLinear,TextureAddressMode.Clamp,TextureAddressMode.Clamp,TextureAddressMode.Clamp));
   white=dev.CreateTexture2D(new Texture2DDescription(Format.R8G8B8A8_UNorm,1,1,1,1,BindFlags.ShaderResource));ctx.UpdateSubresource(new uint[]{0xffffffff},white,0,4);whiteView=dev.CreateShaderResourceView(white);
@@ -42,7 +44,7 @@ internal sealed class NativeEffectBatch:IDisposable {
   try{ctx.UpdateSubresource(t,0,null,bits.Scan0,(uint)bits.Stride,0);return new(t,dev.CreateShaderResourceView(t));}catch{t.Dispose();throw;}finally{copy.UnlockBits(bits);}
  }
  Vertex V(double x,double y,double u,double v,Color c,double a)=>new(){X=(float)(x/w*2-1),Y=(float)(1-y/h*2),U=(float)u,V=(float)v,R=c.R/255f,G=c.G/255f,B=c.B/255f,A=(float)Math.Clamp(a,0,1)};
- void Select(ID3D11ShaderResourceView v,bool additive,int need){if(texture!=v||add!=additive||vertices.Count+need>Capacity){Flush();texture=v;add=additive;}}
+ void Select(ID3D11ShaderResourceView v,bool additive,int need){if(texture!=v||add!=additive||vertices.Count+need>capacity){Flush();texture=v;add=additive;}}
  void Quad(Vertex a,Vertex b,Vertex c,Vertex d){vertices.Add(a);vertices.Add(b);vertices.Add(c);vertices.Add(c);vertices.Add(b);vertices.Add(d);}
  internal void Sprite(ImageAsset? asset,double x,double y,double width,double height,double angle,Color c,double a,bool additive=false,double u0=0,double v0=0,double u1=1,double v1=1){
   if(a<=0||width<.02||height<.02)return;Select(asset?.View??discView,additive,6);double co=Math.Cos(angle),si=Math.Sin(angle);
@@ -88,7 +90,7 @@ internal sealed class NativeEffectBatch:IDisposable {
  internal unsafe void Flush(){
   if(vertices.Count==0)return;
   var data=CollectionsMarshal.AsSpan(vertices);var mapped=ctx.Map(buffer,MapMode.WriteDiscard,Vortice.Direct3D11.MapFlags.None);
-  try{fixed(Vertex* ptr=data)System.Buffer.MemoryCopy(ptr,(void*)mapped.DataPointer,Capacity*32,data.Length*32);}
+  try{fixed(Vertex* ptr=data)System.Buffer.MemoryCopy(ptr,(void*)mapped.DataPointer,capacity*32,data.Length*32);}
   finally{ctx.Unmap(buffer,0);}
   ctx.IASetInputLayout(layout);ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);ctx.IASetVertexBuffer(0,buffer,32);
   ctx.VSSetShader(vs);ctx.PSSetShader(ps);ctx.PSSetShaderResource(0,texture!);ctx.PSSetSampler(0,sampler);ctx.OMSetBlendState(add?additive:normal);ctx.RSSetState(raster);ctx.Draw((uint)vertices.Count,0);ctx.PSSetShaderResource(0,null!);vertices.Clear();

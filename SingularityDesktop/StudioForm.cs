@@ -113,13 +113,16 @@ internal sealed class StudioForm:Form {
  }
  internal static void BuiltIn(WallpaperProfile p,string key){
   ResetVisual(p);
+  // Environment settings belong to each preset. In particular, leaving
+  // Event Horizon must not propagate its deliberately empty star field.
+  p.OrbitStars=false;
   switch(key){
-   case "gold":p.Palette="amber";p.Temperature=4800;p.Brightness=112;p.Glow=120;p.Contrast=115;p.Saturation=115;p.StarBrightness=80;break;
-   case "ice":p.Palette="blue";p.Temperature=9000;p.Brightness=110;p.Glow=75;p.Contrast=135;p.Saturation=82;p.StarBrightness=115;p.DiscStyle="thin";break;
+   case "gold":p.Stars=1250;p.Palette="amber";p.Temperature=4800;p.Brightness=112;p.Glow=120;p.Contrast=115;p.Saturation=115;p.StarBrightness=80;break;
+   case "ice":p.Stars=1900;p.RealisticSpace=true;p.SpaceDust=38;p.Palette="blue";p.Temperature=9000;p.Brightness=110;p.Glow=75;p.Contrast=135;p.Saturation=82;p.StarBrightness=115;p.DiscStyle="thin";break;
    case "cosmic":p.Palette="violet";p.Temperature=7200;p.Stars=2400;p.StarBrightness=100;p.RealisticSpace=true;p.SpaceDebris=true;p.DebrisDensity=70;p.DebrisSize=55;p.DebrisDrift=28;p.SpaceDust=65;p.OrbitStars=true;break;
    case "obsidian":p.Palette="white";p.Temperature=5500;p.Brightness=78;p.Glow=45;p.Contrast=145;p.Saturation=0;p.Stars=500;p.StarBrightness=55;p.OrbitStars=false;break;
    case "eht":p.Palette="amber";p.Temperature=3600;p.Brightness=86;p.Glow=145;p.Contrast=80;p.Saturation=130;p.Stars=0;p.StarBrightness=0;p.OrbitStars=false;break;
-   case "crimson":p.Palette="red";p.Temperature=4000;p.Brightness=112;p.Glow=95;p.Contrast=110;p.Saturation=108;p.StarBrightness=65;p.DiscStyle="standard";p.DiscSpan=110;break;
+   case "crimson":p.Stars=2200;p.RealisticSpace=true;p.SpaceDust=68;p.Palette="red";p.Temperature=4000;p.Brightness=112;p.Glow=95;p.Contrast=110;p.Saturation=108;p.StarBrightness=65;p.DiscStyle="standard";p.DiscSpan=110;break;
   }
  }
  void RefreshEngine(){
@@ -166,7 +169,7 @@ internal sealed class StudioForm:Form {
     fields.Controls.Add(Button("Copy appearance to other view",()=>{
      ViewAppearance.CopyToOther(p);Build();PreviewNow();
     }));Explain("Copies this view's appearance and motion to the other view. Apply to keep the copy.");
-    Header("Disc appearance — "+(p.Style=="top"?"Top":"Edge"));Choose("Color style",p.Palette,WallpaperProfile.Palettes,v=>p.Palette=v,["Original","Amber","Ice blue","Violet","White","Crimson"]);
+    Header("Disc appearance — "+(p.Style=="top"?"Top":"Edge"));Choose("Color style",p.Palette,WallpaperProfile.Palettes,v=>p.Palette=v,["Original","Amber","Ice blue","Violet","White","Crimson","Emerald aurora"]);
    Slider("Color temperature",p.Temperature,2500,12000,v=>p.Temperature=v," K",250,"Shifts the disc between warmer and cooler tones.");Slider("Disc brightness",p.Brightness,25,160,v=>p.Brightness=v,"%",5,"Controls the overall light emitted by the accretion disc.");Slider("Glow intensity",p.Glow,0,200,v=>p.Glow=v,"%",5,"Controls the strength of the luminous halo around the disc.");Slider("Contrast",p.Contrast,50,180,v=>p.Contrast=v,"%",5,"Adjusts the separation between light and dark disc details.");Slider("Color saturation",p.Saturation,0,200,v=>p.Saturation=v,"%",5,"Adjusts color intensity, from grayscale to vivid.");Slider("Hue shift",p.HueShift,-180,180,v=>p.HueShift=v,"°",5,"Rotates the disc colors independently of the palette.");Slider("Star brightness",p.StarBrightness,0,200,v=>p.StarBrightness=v,"%",5,"Adjusts the visibility of the surrounding star field.");if(p.Style=="edge")Slider("Edge disc elongation",p.DiscSpan,70,160,v=>p.DiscSpan=v,"%",1,"Widens or narrows the Edge artwork without changing its view.");if(p.Renderer is "auto" or "procedural")Slider("Light flow speed",p.LightSpeed,0,300,v=>p.LightSpeed=v,"%",5,"Controls procedural accretion motion; 0% freezes the light pattern.");Choose("GPU disc structure",p.DiscStyle,WallpaperProfile.DiscStyles,v=>p.DiscStyle=v,["Standard","Thin disc","Turbulent disc","Photon ring"],p.HoleEnabled&&(p.Renderer is "auto" or "procedural")&&p.GpuAdapter!="cpu");Explain("Disc structure is used only by the real-time GPU engine. The original videos remain available in every color palette.");
 
    

@@ -299,7 +299,7 @@
                    },
                    {
                        "path":  "Installer/wizard-hero.png",
-                       "sha256":  "2E470CD37955F3554147C22C84764EC2D06EE5EA8C31066D8A63AE7C8AAF09CE",
+                       "sha256":  "B08609D3FF03E0E97F391E75FCF2EB4010B31E827831997FE4A9C1CA278A81D3",
                        "status":  "approved",
                        "rightsHolder":  "Singularity Desktop project creator",
                        "license":  "MIT (creator-owned original)",
@@ -307,7 +307,7 @@
                    },
                    {
                        "path":  "Installer/wizard-mark.png",
-                       "sha256":  "109D0FAC0BF347FC987DB9045733C072C6D1DEBEDBB0B842D75968198A85438B",
+                       "sha256":  "BDFCBCC98D39043DDA09304849CF33CBA32265C28016BCD26C11DB327E5852AE",
                        "status":  "approved",
                        "rightsHolder":  "Singularity Desktop project creator",
                        "license":  "MIT (creator-owned original)",

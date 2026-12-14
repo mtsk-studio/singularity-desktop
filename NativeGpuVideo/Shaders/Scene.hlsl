@@ -38,7 +38,7 @@ float3 beforeBloom(float3 c) {
   c=saturate(mul(float3x3(.393,.769,.189,.349,.686,.168,.272,.534,.131),c));
   c=saturate(saturateFilter(c,3.2));c=saturate(hueFilter(c,-39));
  } else {
-  float p=palette==2?172:palette==3?225:0;
+  float p=palette==2?172:palette==3?225:palette==6?115:0;
   float shift=p+clamp((temperature-5500)/6500,-1,1)*38;
   if(abs(shift)>.1)c=saturate(hueFilter(c,shift));
  }
@@ -54,7 +54,14 @@ float4 PSBackground(float4 pos:SV_Position):SV_Target {
  float3 background=starColor*star;
  float2 orbit=pos.xy-orbitOrigin;
  if(all(orbit>=0)&&all(orbit<orbitSize)){float o=orbitStars.Load(int3(int2(orbit),0));background=lerp(background,starColor,o);}
- float4 space=nebula.Sample(linearClamp,pos.xy/screenSize);
+ if(dust<=0.)return float4(background,1);
+ float4 space=nebula.SampleLevel(linearClamp,pos.xy/screenSize,0);
+ float t=smoothstep(.18,.82,pos.x/screenSize.x);
+ if(palette==3||palette==6){
+  float3 violet=float3(1.28,.50,1.65),green=float3(.22,1.43,1.02);
+  space.rgb*=lerp(violet,green,palette==3?t:1.-t);
+ }else if(palette==2)space.rgb*=float3(.5,1.12,1.34);
+ else if(palette==5)space.rgb*=float3(1.75,.44,.65);
  return float4(lerp(background,space.rgb,space.a*dust),1);
 }
 float4 PSHole(float4 pos:SV_Position):SV_Target {
@@ -72,7 +79,8 @@ float4 PSHole(float4 pos:SV_Position):SV_Target {
  return float4(c,alpha);
 }float3 sampleBloom(float2 uv,bool filter){float3 c=sourceImage.SampleLevel(linearClamp,uv,0).rgb;return filter?beforeBloom(c):c;}
 float4 blur(float4 pos,float2 axis,bool filter){
- float2 uv=pos.xy/1440;float3 c=sampleBloom(uv,filter)*0.057112365;
+ // Keep the original blur radius in 1440-source texels.
+ float2 uv=pos.xy/720;float3 c=sampleBloom(uv,filter)*0.057112365;
  c+=(sampleBloom(uv+axis*1.49234754,filter)+sampleBloom(uv-axis*1.49234754,filter))*0.111360729;
  c+=(sampleBloom(uv+axis*3.48215045,filter)+sampleBloom(uv-axis*3.48215045,filter))*0.100610278;
  c+=(sampleBloom(uv+axis*5.47196820,filter)+sampleBloom(uv-axis*5.47196820,filter))*0.083807069;

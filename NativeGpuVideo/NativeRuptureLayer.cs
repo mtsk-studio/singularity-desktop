@@ -17,7 +17,7 @@ internal sealed class NativeRuptureLayer:IDisposable {
  static double S(double x){x=C(x);return x*x*(3-2*x);}
  static double R(int i){double x=Math.Sin(i*127.1+311.7)*43758.5453123;return x-Math.Floor(x);}
  static Color RGB(int r,int g,int b)=>Color.FromArgb(r,g,b);
- static Color Palette(string p)=>p switch{"amber"=>RGB(255,177,85),"blue"=>RGB(130,198,255),"violet"=>RGB(191,142,255),"white"=>RGB(230,235,255),"red"=>RGB(255,115,91),_=>RGB(255,196,111)};
+ static Color Palette(string p)=>p switch{"amber"=>RGB(255,177,85),"aurora"=>RGB(109,255,184),"blue"=>RGB(130,198,255),"violet"=>RGB(191,142,255),"white"=>RGB(230,235,255),"red"=>RGB(255,115,91),_=>RGB(255,196,111)};
  internal NativeRuptureLayer(ID3D11Device dev,ID3D11DeviceContext ctx,NativeEffectBatch batch,string assets,string shaders,int w,int h,SceneSettings s){
   this.dev=dev;this.ctx=ctx;this.batch=batch;this.assets=assets;this.w=w;this.h=h;color=Palette(s.Palette);edge=!s.Top;rotation=s.Angle;
   vs=dev.CreateVertexShader(File.ReadAllBytes(Path.Combine(shaders,"Rupture.vs.cso")));ps=dev.CreatePixelShader(File.ReadAllBytes(Path.Combine(shaders,"Rupture.ps.cso")));cb=dev.CreateBuffer(32,BindFlags.ConstantBuffer);normal=dev.CreateBlendState(BlendDescription.AlphaBlend);sampler=dev.CreateSamplerState(new SamplerDescription(Filter.MinMagMipLinear,TextureAddressMode.Clamp,TextureAddressMode.Clamp,TextureAddressMode.Clamp));

@@ -70,3 +70,28 @@ test('shutdown reuses Classic restoration and only changes scatter and final bla
  assert.match(cinematic,/shade\.style\.opacity=String\(smooth\(clamp\(\(t-5\.15\)\/\.85\)\)\)/);
  assert.doesNotMatch(cinematic,/function shutdownFinal\(/);
 });
+test('silent star loss checks one raster sample and skips inactive scenes',()=>{
+ const src=html.slice(html.indexOf('let starProbe='),html.indexOf('let starBuffer='));
+ let reads=0,recoveries=0,alpha=110;
+ const ctx=vm.createContext({
+  innerWidth:800,innerHeight:600,starsCanvas:{width:800,height:600},starCtx:{},
+  starInFlight:false,starScheduled:false,environmentRestorePending:false,
+  s:{stars:100,renderer:"video",holeEnabled:true},SingularitySpace:{invalidateEnvironment(){}},
+  restoreEnvironment(){recoveries++},
+  document:{hidden:false,documentElement:{classList:{contains:()=>false}},
+   createElement:()=>({getContext:()=>({
+    drawImage:(surface,x,y,w,h)=>{assert.equal(surface,ctx.starsCanvas);assert.deepEqual([x,y,w,h],[10,1,1,1])},
+    getImageData(){reads++;return {data:[0,0,0,alpha]}}
+   })})}
+ });
+ vm.runInContext(src+';starProbe=810',ctx);
+ const check=now=>vm.runInContext('checkStarSurface('+now+')',ctx);
+ check(0);assert.equal(reads,1);assert.equal(recoveries,0);
+ alpha=0;check(4999);assert.equal(reads,1);
+ check(5000);assert.equal(recoveries,1);
+ ctx.s.batteryRestricted=true;check(10000);
+ ctx.s.batteryRestricted=false;ctx.s.stars=0;check(15000);
+ ctx.s.stars=100;ctx.s.renderer='static';check(20000);
+ ctx.s.renderer='video';ctx.starInFlight=true;check(25000);
+ assert.equal(reads,2);assert.equal(recoveries,1);
+});
