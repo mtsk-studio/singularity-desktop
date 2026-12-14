@@ -8,12 +8,12 @@ const { join } = require('node:path');
 const { Readable, Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { spawn } = require('node:child_process');
-const url = 'https://github.com/mtsk-studio/singularity-desktop/releases/download/v1.1.0/Singularity-Setup.exe';
-const sha = 'CD7ED05F435AE544C7D53F950A09C6BB5800CAE2A79C24047093F1E770E642D9'.toLowerCase();
-const size = 263995236;
+const url = 'https://github.com/mtsk-studio/singularity-desktop/releases/download/v1.2.0/Singularity-Setup.exe';
+const sha = '917BAE2D4FA0BB187AF6FA16619A6118B2C3384378B7F065D411772EA92D3ED5'.toLowerCase();
+const size = 265642553;
 async function main() {
   if (process.argv.includes('--help') || process.argv.includes('-h')) { console.log('npx singularity-desktop — download, verify and run the official Windows setup wizard.'); return; }
-  if (process.argv.includes('--version')) { console.log('1.1.0'); return; }
+  if (process.argv.includes('--version')) { console.log('1.2.0'); return; }
   if (process.argv.length !== 2) throw Error('Unexpected argument. Use --help.');
   if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Requires Windows x64.');
   const temp = await mkdtemp(join(tmpdir(), 'singularity-npm-'));
@@ -29,7 +29,7 @@ async function main() {
     }
     if (!response?.ok || !response.body) throw Error('Download failed.');
     const hash = createHash('sha256'); let received = 0;
-    console.log('Downloading and verifying official Singularity 1.1.0 installer...');
+    console.log('Downloading and verifying official Singularity 1.2.0 installer...');
     await pipeline(Readable.fromWeb(response.body), new Transform({ transform(chunk,_,callback) {
       received += chunk.length; if (received>size) return callback(Error('Unexpected installer size.'));
       hash.update(chunk); callback(null,chunk);

@@ -1,0 +1,20 @@
+PackageIdentifier: MTSKStudio.SingularityDesktop
+PackageVersion: 1.2.0
+InstallerType: inno
+Scope: user
+MinimumOSVersion: 10.0.19041.0
+InstallerSwitches:
+  Silent: /VERYSILENT /NORESTART /SP- /CURRENTUSER
+  SilentWithProgress: /SILENT /NORESTART /SP- /CURRENTUSER
+UpgradeBehavior: install
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/mtsk-studio/singularity-desktop/releases/download/v1.2.0/Singularity-Setup.exe
+  InstallerSha256: 917BAE2D4FA0BB187AF6FA16619A6118B2C3384378B7F065D411772EA92D3ED5
+  ProductCode: '{A78224D5-254D-467A-9E7E-FD9971564A09}_is1'
+  AppsAndFeaturesEntries:
+  - DisplayName: Singularity Interactive Desktop version 1.2.0
+    Publisher: Singularity Interactive Desktop
+    ProductCode: '{A78224D5-254D-467A-9E7E-FD9971564A09}_is1'
+ManifestType: installer
+ManifestVersion: 1.6.0

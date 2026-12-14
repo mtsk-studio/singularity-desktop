@@ -14,9 +14,10 @@ Open an issue for substantial changes before implementing them. Fork the reposit
 
 Use Windows x64, .NET 10 SDK and WebView2 Evergreen. Run the following from the source root:
 
-    .\Release\Build-Local.ps1 -PublishOnly
+    ./Release/Test-Local.ps1 -Publish
+    ./Release/Test-Local.ps1 -Gpu
 
-Test affected features, including desktop restoration, cancellation, settings persistence and resource usage. Never disable Windows security protections to test an effect. Do not commit binaries, personal settings, credentials, logs or copyrighted assets without redistribution rights.
+Record runtime changes and limitations in [the changelog](CHANGELOG.md) under a new Unreleased heading. Follow [the validation guide](docs/VALIDATION.md). Test affected features, including desktop restoration, cancellation, settings persistence and resource usage. Never disable Windows security protections to test an effect. Do not commit binaries, personal settings, credentials, logs or copyrighted assets without redistribution rights.
 
 ## Review and licensing
 

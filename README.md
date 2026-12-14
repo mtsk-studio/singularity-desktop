@@ -30,6 +30,16 @@ Transform Windows into an interactive cosmic environment with cinematic black-ho
 
 ---
 
+## What's new in [v1.2.0](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.0)
+
+- **A more reliable sky.** Stars, dust and debris recover independently of the black hole after wake, desktop changes and graphics interruptions. Real-time Edge and Top views have updated disc lighting and motion. The familiar controls stay in place.
+- **Less work between frames.** Video decoding pauses when the renderer stalls. The renderer reuses glow and orbit buffers and reduces background work for still or paused scenes.
+- **More control over installation.** Install for your account or all users, update in place and uninstall directly from the tray. Setup checks for locked files and waits for desktop recovery.
+
+**Already on 1.1.0?** Close Studio, finish any desktop effects and select **Check for updates** in the sidebar. Select **Update available - 1.2.0** to install. You can also run the [official installer](https://github.com/mtsk-studio/singularity-desktop/releases/download/v1.2.0/Singularity-Setup.exe) over your existing installation.
+
+See the [full changelog](CHANGELOG.md), [validation results](docs/VALIDATION.md) and [remaining work](FUTURE-UPDATES.md).
+
 ## Two perspectives, one singularity
 
 <table>
@@ -54,9 +64,9 @@ Transform Windows into an interactive cosmic environment with cinematic black-ho
 
 **[Download Singularity-Setup.exe](https://github.com/mtsk-studio/singularity-desktop/releases/latest/download/Singularity-Setup.exe)**
 
-1. Download the installer from the official GitHub release, optionally verifying it against the accompanying SHA256SUMS.txt.
-2. Run the installer and choose whether to enable startup with Windows. High-priority service startup is the default; Windows may request administrator approval.
-3. Launch Singularity and activate the wallpaper. Enable additional desktop effects only when you want them.
+1. Download the installer and [SHA256SUMS.txt](https://github.com/mtsk-studio/singularity-desktop/releases/latest/download/SHA256SUMS.txt) from the same release. Compare the checksum with the output of `Get-FileHash .\Singularity-Setup.exe -Algorithm SHA256` in PowerShell.
+2. Choose the current account (`%LOCALAPPDATA%\Programs`) or all users (`Program Files`, administrator approval required). Choose whether Singularity should start at logon. The optional startup service also requires administrator approval.
+3. Launch Singularity and activate the wallpaper. Each Windows account has its own preferences and presets.
 
 Windows 10 (build 19041 or newer) and Windows 11 x64 are targeted, subject to Microsoft runtime support. Tested on Windows 11 x64. The installer includes the .NET runtime and installs Microsoft WebView2 Evergreen if missing. Internet access may be needed for that dependency.
 
@@ -70,7 +80,7 @@ Requires Node.js 20+ on Windows x64. Run:
 npx singularity-desktop
 ```
 
-This command downloads the official versioned Windows installer, verifies its SHA-256 checksum, and opens the setup wizard. Windows may request administrator approval during setup.
+The published npm wrapper currently downloads **1.1.0** and checks its size and SHA-256. Use the GitHub download above for **1.2.0**, or update from the sidebar after installing 1.1.0. WinGet approval is pending.
 
 [View the official npm package](https://www.npmjs.com/package/singularity-desktop)
 
@@ -88,9 +98,15 @@ Classic Devour is a cinematic effect, not a security lock. Windows Win+L remains
 
 ### Updates
 
-Run the newer release installer over an existing public release. Settings and startup choice are preserved; normal downgrades are blocked. The sidebar checks GitHub for stable releases every 12 hours and on demand. When a newer release is available, the update button downloads the official installer, verifies its SHA-256 checksum and version, and runs a silent in-place upgrade. Installation requires a user click; background checks never install automatically.
+The sidebar checks for stable GitHub releases every 12 hours and on demand. Installation starts only when you choose to update. Version 1.2.0 refreshes the release details before every download or retry and checks them again after download. If an asset changes or fails verification, the update stops. Retry from the sidebar.
 
-For the exact previously distributed internal development build 1.4.9 only, the maintainer can explicitly migrate to the first public 1.0.0 release with /MIGRATEDEV=1. The installer checks both the old executable version and its SHA-256 before permitting this one-time exception. Arbitrary downgrades are not allowed.
+Updates preserve your preferences, startup choice and installation scope. To switch between current-account and all-users installations, uninstall first, keep your personal data and run setup again in the new scope. Normal downgrades are blocked.
+
+### Uninstall
+
+Choose **Uninstall Singularity** from the tray or use **Windows Settings > Apps > Installed apps**. Confirm removal and let Singularity stop its effects and restore the desktop. If recovery fails or files are locked, resolve the issue and retry.
+
+Removing personal data, including presets, and removing the shared startup service are separate choices. Other users can run **Remove my Singularity data** from their own Start menu before a complete all-users cleanup. Shared runtimes stay installed.
 
 ## Performance
 
@@ -101,6 +117,8 @@ Singularity adapts to hardware instead of forcing a high-resolution shader on ev
 | Low-end or battery-powered laptop | Video or static, modest star count |
 | Everyday desktop | Auto rendering, hardware-recommended frame rate |
 | Dedicated GPU | Try real-time rendering; allow adaptive fallback |
+
+The design target is 100–150 MiB of private resident memory during normal native playback. Resolution, additional displays, graphics drivers and active effects affect usage. For measured results and the distinction between renderer and whole-app memory, see [performance testing](docs/VALIDATION.md).
 
 See the [technical guide](docs/TECHNICAL.md) and [release evidence](Release/RELEASE-STATUS.md) for details and testing limitations.
 
@@ -123,6 +141,18 @@ cd singularity-desktop
 ```
 
 For an installer, obtain the official [Microsoft WebView2 Evergreen Bootstrapper](https://developer.microsoft.com/microsoft-edge/webview2/), save it under Installer/MicrosoftEdgeWebview2Setup.exe, and run Release/Build-Local.ps1 with the appropriate Inno Setup compiler path. The build verifies the bootstrapper signature.
+
+Run the regression suite from PowerShell 7 at the repository root.
+
+```powershell
+./Release/Test-Local.ps1
+./Release/Test-Local.ps1 -Gpu
+dotnet run --project RegressionTests/NativeRegression -c Release -- --desktop-benchmark
+```
+
+The GPU checks require an interactive Direct3D 11 desktop and Windows SDK shader compiler. The desktop benchmark opens an offscreen renderer with a hidden settings form. It does not attach a wallpaper to Explorer. See [architecture](docs/TECHNICAL.md), [verification](docs/VALIDATION.md), and the [release checklist](Release/RELEASE-STATUS.md).
+
+For an isolated installation test, run `./RegressionTests/Test-InstallerLifecycle.ps1` from non-elevated PowerShell 7. It creates and removes a uniquely named per-user test app with real Inno Setup handlers, test settings and an offscreen renderer. It exercises upgrades, retries, locked files and hidden shutdown without using your regular installation. The [validation guide](docs/VALIDATION.md) covers the separate Windows Sandbox tests for the production installer and the optional memory stress test.
 
 Generated binaries, personal settings and local audit files are excluded from the source repository.
 

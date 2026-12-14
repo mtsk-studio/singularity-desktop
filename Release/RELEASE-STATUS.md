@@ -1,3 +1,29 @@
+# Release readiness
+
+## Public v1.2.0
+
+[Release notes](v1.2.0-notes.md) · [Changelog](../CHANGELOG.md) · [Validation](../docs/VALIDATION.md)
+
+Like 1.1.0, this Windows x64 build is unsigned. It is distributed through GitHub with a SHA-256 checksum. Both assets are required by the 1.1.0 in-app updater. Preserve the original versioned assets and use a new patch version for any replacement.
+
+The installer uses application source from `591f932`. The subsequent packaging commit records its exact digest, byte count and release documentation. The npm wrapper and candidate WinGet manifests in this repository point to this installer. Publishing either package is a separate action.
+
+The stricter signed-release checks remain open. They require a trusted publisher certificate and timestamps, review of 14 composite audio entries and wider hardware and account acceptance. Historical evidence and the pre-version-bump VM run do not qualify the final binary for those checks.
+
+## Preparing a signed release
+
+1. Complete the [acceptance matrix](../docs/VALIDATION.md), resolve the 14 composite audio entries requiring review and confirm the final artwork inventory.
+2. Assign a new version in the application project, finalize the changelog in a versioned notes file and prepare a signed candidate with `Build-SignedCandidate.ps1`. Never replace a released binary under the same tag.
+3. Pin npm and candidate WinGet to the final version, byte length and SHA-256. Do not distribute a package against temporary build output.
+4. Record the exact installer digest and evidence for each acceptance case in a new acceptance JSON file. Preserve historical results. Run `Verify-PublicRelease.ps1` with that file and the expected publisher certificate thumbprint. Investigate every failure.
+5. Obtain release approval separately. CI builds and uploads workflow artifacts only. A push, tag, pull request or workflow rerun cannot publish or replace a GitHub release through this workflow.
+
+The strict check includes package consistency, asset hashes, redistribution evidence, signed binaries, trusted timestamps and acceptance results. The default historical acceptance file does not qualify a new build.
+
+---
+
+## Historical evidence
+
 # Public v1.0.0
 
 The initial public release is based on the tested internal v1.4.9 development build. Public versioning starts at 1.0.0. Runtime features are unchanged. The installer supports an explicit exact-hash migration exception for the previous internal build; normal downgrades remain blocked. The public installer is unsigned. Compatibility and testing limits below remain applicable.

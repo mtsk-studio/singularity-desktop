@@ -1,6 +1,6 @@
 {
   "name": "singularity-desktop",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Explicit command-line installer for Singularity Interactive Desktop on Windows.",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/mtsk-studio/singularity-desktop.git", "directory": "Distribution/npm" },
