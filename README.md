@@ -81,7 +81,7 @@ Requires Node.js 20+ on Windows x64. Run:
 npx singularity-desktop
 ```
 
-The published npm wrapper currently downloads **1.1.0** and checks its size and SHA-256. Use the GitHub download above for **1.2.1**, or update from the sidebar after installing 1.1.0. WinGet approval is pending.
+The npm wrapper downloads the official **v1.2.1** installer from GitHub, verifies its size and SHA-256, then opens the setup wizard. To check the wrapper version without starting setup, run `npx singularity-desktop@latest --version`. [WinGet approval](https://github.com/microsoft/winget-pkgs/pull/494385) is pending.
 
 [View the official npm package](https://www.npmjs.com/package/singularity-desktop)
 

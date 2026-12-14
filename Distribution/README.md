@@ -1,8 +1,8 @@
 # Windows distribution
 
-GitHub offers [version 1.2.1](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.1). The npm registry still serves the wrapper for 1.1.0. The 1.2.1 wrapper and WinGet manifests here are prepared for separate publication. Run `npx singularity-desktop` on Windows x64 with Node.js 20 or later. The npm wrapper downloads the versioned GitHub installer, validates the byte count and SHA-256, then opens the wizard. It has no postinstall script.
+The [npm wrapper for 1.2.1](https://www.npmjs.com/package/singularity-desktop/v/1.2.1) installs [Singularity Desktop v1.2.1](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.1). Run `npx singularity-desktop` on Windows x64 with Node.js 20 or later. The wrapper downloads the versioned GitHub installer, validates the byte count and SHA-256, then opens the wizard. It has no postinstall script.
 
-WinGet submission **MTSKStudio.SingularityDesktop** is pending approval. The manifests under `winget/` are candidates. Do not advertise a WinGet installation command until acceptance is confirmed.
+The [initial WinGet submission](https://github.com/microsoft/winget-pkgs/pull/494385) for **MTSKStudio.SingularityDesktop** targets 1.1.0 and awaits moderator approval. The 1.2.1 manifests under `winget/` are candidates. Do not advertise a WinGet installation command until acceptance is confirmed.
 
 ## Updating package metadata
 
