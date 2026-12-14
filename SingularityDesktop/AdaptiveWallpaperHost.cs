@@ -192,7 +192,11 @@ internal sealed class AdaptiveWallpaperHost : IWallpaperRenderer
         if (disposed)
             return;
         latest = json;
-        state = SceneSettings.Parse(json);
+        var next = SceneSettings.Parse(json);
+        if (state.GpuQuality != next.GpuQuality || state.Renderer != next.Renderer
+            || state.GpuAdapter != next.GpuAdapter)
+            adaptiveReason = null;
+        state = next;
         SendState(current);
         SendState(pending);
         if (started)

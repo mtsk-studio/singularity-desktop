@@ -30,13 +30,14 @@ Transform Windows into an interactive cosmic environment with cinematic black-ho
 
 ---
 
-## What's new in [v1.2.0](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.0)
+## What's new in [v1.2.1](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.1)
 
-- **A more reliable sky.** Stars, dust and debris recover independently of the black hole after wake, desktop changes and graphics interruptions. Real-time Edge and Top views have updated disc lighting and motion. The familiar controls stay in place.
-- **Less work between frames.** Video decoding pauses when the renderer stalls. The renderer reuses glow and orbit buffers and reduces background work for still or paused scenes.
-- **More control over installation.** Install for your account or all users, update in place and uninstall directly from the tray. Setup checks for locked files and waits for desktop recovery.
+- **Smoother real-time rendering.** Choose a maximum GPU quality. Singularity tests progressively larger targets and shows the quality your display can sustain. Moving the pointer through the list keeps your selection intact.
+- **Low-battery mode.** When enabled, battery saver activates only while unplugged at 20% charge or below, or when Windows reports low or critical battery while unplugged.
+- **Emerald Aurora.** Open Studio > Presets for a green disc, violet and green dust, and orbiting stars.
+- **Hourly update checks.** A red dot on the tray icon signals a newer stable release. Hover over the icon to see the version.
 
-**Already on 1.1.0?** Close Studio, finish any desktop effects and select **Check for updates** in the sidebar. Select **Update available - 1.2.0** to install. You can also run the [official installer](https://github.com/mtsk-studio/singularity-desktop/releases/download/v1.2.0/Singularity-Setup.exe) over your existing installation.
+**Updating from 1.1.0 or 1.2.0?** Close Studio, finish any desktop effects and select **Check for updates** in the sidebar. Select **Update available - 1.2.1** to install. You can also run the [official installer](https://github.com/mtsk-studio/singularity-desktop/releases/download/v1.2.1/Singularity-Setup.exe) over your existing installation.
 
 See the [full changelog](CHANGELOG.md) and [validation results](docs/VALIDATION.md).
 
@@ -80,7 +81,7 @@ Requires Node.js 20+ on Windows x64. Run:
 npx singularity-desktop
 ```
 
-The published npm wrapper currently downloads **1.1.0** and checks its size and SHA-256. Use the GitHub download above for **1.2.0**, or update from the sidebar after installing 1.1.0. WinGet approval is pending.
+The published npm wrapper currently downloads **1.1.0** and checks its size and SHA-256. Use the GitHub download above for **1.2.1**, or update from the sidebar after installing 1.1.0. WinGet approval is pending.
 
 [View the official npm package](https://www.npmjs.com/package/singularity-desktop)
 
@@ -98,7 +99,9 @@ Classic Devour is a cinematic effect, not a security lock. Windows Win+L remains
 
 ### Updates
 
-The sidebar checks for stable GitHub releases every 12 hours and on demand. Installation starts only when you choose to update. Version 1.2.0 refreshes the release details before every download or retry and checks them again after download. If an asset changes or fails verification, the update stops. Retry from the sidebar.
+Singularity checks GitHub at startup, once an hour while running and on demand. Failed checks retry after 30 minutes. A red dot on the tray icon indicates a newer stable release. Download and installation still require your approval.
+
+The updater refreshes release details before each download or retry and checks them again after download. If an asset changes or fails verification, the update stops. Retry from the sidebar.
 
 Updates preserve your preferences, startup choice and installation scope. To switch between current-account and all-users installations, uninstall first, keep your personal data and run setup again in the new scope. Normal downgrades are blocked.
 

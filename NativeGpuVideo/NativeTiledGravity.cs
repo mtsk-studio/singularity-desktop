@@ -30,16 +30,23 @@ internal sealed class NativeTiledGravity:IDisposable{
   ctx.PSSetShaderResource(0,null!);ctx.IASetInputLayout(null!);ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);ctx.VSSetShader(vs);ctx.PSSetShader(ps);ctx.PSSetShaderResource(0,table);ctx.PSSetConstantBuffer(0,cb);ctx.UpdateSubresource(in p,cb);ctx.OMSetBlendState(opaque);ctx.OMSetRenderTargets(rt);ctx.RSSetViewport(new Viewport(0,0,size,size));ctx.RSSetState(tiled);ctx.RSSetScissorRect(0,y,size,h);ctx.Draw(3,0);ctx.PSSetShaderResource(0,null!);ctx.OMSetRenderTargets((ID3D11RenderTargetView)null!);ctx.RSSetState(null!);
  }
  void Submit(double time){ctx.End(fence);ctx.Flush();waiting=true;submitted=time;}
- internal ID3D11ShaderResourceView Render(SceneSettings s,double time,double phase){
+ internal ID3D11ShaderResourceView Render(SceneSettings s,double time,double phase,bool live=false){
   if(waiting){
    var result=ctx.GetData(fence,IntPtr.Zero,0,AsyncGetDataFlags.DoNotFlush);if(result.Code==1){if(time-submitted>10)throw new TimeoutException("Procedural GPU strip stalled");return outView;}result.CheckError();waiting=false;
    if(downsample){downsample=false;active=false;Completed++;FrameSeconds=time-frameStarted;next=time+1d/Math.Clamp(s.RenderFps,15,240);}
    else{double elapsed=time-submitted;if(elapsed<.014)tilePixels=Math.Min(4194304,tilePixels*1.5);else if(elapsed>.05)tilePixels=Math.Max(65536,tilePixels*.65);}
   }
   if(!active){
-   if(Completed==0){var preview=Params(s,phase,display);Draw(outTarget,display,0,display,in preview);}
-   if(s.Paused&&Completed>0||time<next)return outView;
+   if(!live&&Completed==0){var preview=Params(s,phase,display);Draw(outTarget,display,0,display,in preview);}
+   if(s.Paused&&Completed>0||!live&&time<next)return outView;
    packet=Params(s,phase,n);row=0;active=true;frameStarted=time;
+  }
+  // A live tier has already passed the lower-resolution timing and budget checks.
+  // Queue its strips together so each strip does not consume an entire display frame.
+  // The standalone unprobed path still waits for the GPU between strips.
+  if(live){
+   int rows=Math.Max(1,4194304/n);
+   while(row<n){int count=Math.Min(n-row,rows);Draw(target,n,row,count,in packet);row+=count;}
   }
   if(row<n){int h=Math.Min(n-row,Math.Max(1,(int)(tilePixels/n)));Draw(target,n,row,h,in packet);row+=h;Submit(time);return outView;}
   ctx.GenerateMips(view);ctx.IASetInputLayout(null!);ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);ctx.VSSetShader(copyVs);ctx.PSSetShader(copy);ctx.PSSetShaderResource(0,view);ctx.PSSetSampler(0,sampler);ctx.OMSetBlendState(opaque);ctx.OMSetRenderTargets(outTarget);ctx.RSSetViewport(new Viewport(0,0,display,display));ctx.Draw(3,0);ctx.PSSetShaderResource(0,null!);ctx.OMSetRenderTargets((ID3D11RenderTargetView)null!);downsample=true;Submit(time);return outView;

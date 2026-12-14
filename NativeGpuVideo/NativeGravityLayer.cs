@@ -15,15 +15,17 @@ internal sealed class NativeGravityLayer:IDisposable {
  internal NativeGravityLayer(ID3D11Device dev,ID3D11DeviceContext ctx,string root){
   this.dev=dev;this.ctx=ctx;this.root=root;vs=dev.CreateVertexShader(File.ReadAllBytes(Path.Combine(root,"Gravity.vs.cso")));ps=dev.CreatePixelShader(File.ReadAllBytes(Path.Combine(root,"Gravity.ps.cso")));cb=dev.CreateBuffer(48,BindFlags.ConstantBuffer);opaque=dev.CreateBlendState(BlendDescription.Opaque);fence=dev.CreateQuery(new QueryDescription(QueryType.Event));
  }
+ internal string? LiveQuality {get; set;}
+ internal bool Probing {get; set;}
  internal int EffectivePixels=>tiled?.EffectivePixels??(completed>0?n:0);internal int Completed=>tiled?.Completed??completed;internal double FrameSeconds=>tiled?.FrameSeconds??frameSeconds;
  internal static (int Pixels,int Steps) Tier(string q)=>q switch{"720p"=>(720,112),"1440p"=>(1440,176),"4k"=>(2160,224),"8k"=>(4320,224),"16k"=>(8640,224),_=>(1080,144)};
  internal ID3D11ShaderResourceView Render(SceneSettings s,double time,int display=1080){
-  var tier=Tier(s.GpuQuality);
+  var tier=Tier(LiveQuality??s.GpuQuality);
   double dt=last<0?0:Math.Clamp(time-last,0,.25);last=time;if(!s.Paused)phase+=dt*Math.Clamp(s.LightSpeed,0,300)/100d;
   if(tier.Pixels>=2160){
    display=Math.Clamp(display,256,tier.Pixels);
    if(tiled==null||tiledSize!=tier.Pixels||tiledDisplay!=display){tiled?.Dispose();ReleaseDirect();tiled=new NativeTiledGravity(dev,ctx,root,tier.Pixels,tier.Steps,display);tiledSize=tier.Pixels;tiledDisplay=display;}
-   return tiled.Render(s,time,phase);
+   return tiled.Render(s,time,phase,LiveQuality!=null);
   }
   if(tiled!=null){tiled.Dispose();tiled=null;}
   if(n!=tier.Pixels||steps!=tier.Steps){
@@ -38,7 +40,7 @@ internal sealed class NativeGravityLayer:IDisposable {
 
   if(waiting){var result=ctx.GetData(fence,IntPtr.Zero,0,AsyncGetDataFlags.DoNotFlush);if(result.Code==1){if(time-submitted>10)throw new TimeoutException("Procedural GPU frame stalled");return view!;}result.CheckError();waiting=false;completed++;frameSeconds=time-submitted;}
   var key=s;
-  if((ReferenceEquals(lastSettings,key)||lastSettings==key)&&(s.Paused||s.LightSpeed==0||time<next))return view!;
+  if((ReferenceEquals(lastSettings,key)||lastSettings==key)&&(s.Paused||s.LightSpeed==0&&!Probing||LiveQuality==null&&time<next))return view!;
   lastSettings=key;next=time+1d/Math.Clamp(s.RenderFps,15,240);
   ctx.PSSetShaderResource(0,null!);
   var p=new GravityParams{Width=n,Height=n,Top=s.Top?1:0,Clock=(float)(phase%12),Temperature=s.Temperature,Brightness=s.Brightness/100f,Glow=s.Glow/100f,Activity=(float)s.GravityStrength,Steps=steps,Palette=s.PaletteId,DiscStyle=s.DiscStyleId,OrbitRows=8192};

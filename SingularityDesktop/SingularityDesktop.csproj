@@ -4,7 +4,7 @@
     <ApplicationIcon>WebWallpaper\app.ico</ApplicationIcon>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyTitle>Singularity Interactive Desktop</AssemblyTitle>
     <Product>Singularity Interactive Desktop</Product>

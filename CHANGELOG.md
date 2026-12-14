@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.1) — 2026-12-14
+
+- Real-time GPU rendering starts at 1080p or the requested tier if lower. Each display tests progressively higher resolutions up to the selected ceiling. The native renderer checks completed disc frames, GPU timings and memory headroom before attempting large targets. It steps down when frames stall or remain slow and uses video if 720p cannot keep up.
+- Studio shows the resulting GPU quality and the square disc resolution. The dropdown keeps a single committed choice while the pointer moves. Canceling leaves the existing choice intact.
+- Battery saver now applies only while unplugged and at 20% charge or below, or when Windows reports a low or critical battery while unplugged. The existing checkbox remains an opt-out.
+- Added **Emerald Aurora** to Studio presets with a green disc, violet and green dust, and orbiting stars. The original color option and saved profiles remain available.
+- A red dot on the tray icon and a version tooltip indicate a newer stable release. Startup checks no longer wait indefinitely for the wallpaper. Automatic checks now run hourly instead of every 12 hours. Failed checks retry after 30 minutes. Downloads still require a user action.
+
 ## [1.2.0](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.0) — 2026-12-14
 
 See the [release notes](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.0) for installation and upgrade instructions.

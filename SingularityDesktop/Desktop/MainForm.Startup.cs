@@ -10,11 +10,12 @@ sealed partial class MainForm
 {
     async Task FinishStartupServices()
     {
-        while (EffectsActive && wallpaper?.Ready != true)
+        if (closing || updating) return;
+        updater.Start();
+        while (!closing && !updating && EffectsActive && wallpaper?.Ready != true)
             await Task.Delay(100);
         if (closing || updating)
             return;
-        updater.Start();
         if (cfg.StartAtSignIn && DesktopIntegration.StartupAllowed)
             try
             {

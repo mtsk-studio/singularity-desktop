@@ -65,7 +65,7 @@ sealed partial class MainForm
         }
         cfg.Save();
         w.Publish();
-        studioWindow?.ReflectRecovery(w.Device, w.Config.Renderer, w.Config.Quality, why);
+        studioWindow?.ReflectRecovery(w.Device, w.Config.Renderer, w.Config.Quality, why, previousQuality, previousRenderer);
         Report(
             "Graphics safety recovery: "
                 + w.Device

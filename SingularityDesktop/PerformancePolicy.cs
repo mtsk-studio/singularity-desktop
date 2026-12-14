@@ -10,13 +10,17 @@ internal static class PerformancePolicy {
  [DllImport("gdi32.dll")]static extern bool DeleteObject(IntPtr p);
  [DllImport("user32.dll")]static extern bool GetLayeredWindowAttributes(IntPtr h,out uint key,out byte alpha,out uint flags);
  public static RenderBudget Calculate(Config c,Rectangle screen,bool interaction,bool devour){
-  var budget=Determine(c,SystemInformation.PowerStatus.PowerLineStatus==PowerLineStatus.Offline,IsFullscreen(screen),interaction,devour);
+  var power=SystemInformation.PowerStatus;
+  var budget=Determine(c,LowBattery(power.PowerLineStatus,power.BatteryLifePercent,power.BatteryChargeStatus),IsFullscreen(screen),interaction,devour);
   var device=Screen.FromRectangle(screen).DeviceName;var hz=DisplayRefresh.Hz(device);
   var memory=GraphicsAdapters.AutoMemory(GraphicsAdapters.Resolve(c.GpuAdapter,device),device);
   int fps=DisplayRefresh.Effective(c.Fps,hz,memory);return budget with {Fps=budget.BatteryRestricted?Math.Min(15,fps):fps};
  }
- internal static RenderBudget Determine(Config c,bool onBattery,bool fullscreen,bool interaction,bool devour){
-  bool battery=c.BatterySaver&&onBattery;bool paused=devour||(!interaction&&fullscreen);
+ internal static bool LowBattery(PowerLineStatus line,float remaining,BatteryChargeStatus status)=>
+  line==PowerLineStatus.Offline && (remaining is >=0 and <=.20f ||
+   status!=BatteryChargeStatus.Unknown && (status&(BatteryChargeStatus.Low|BatteryChargeStatus.Critical))!=0);
+ internal static RenderBudget Determine(Config c,bool lowBattery,bool fullscreen,bool interaction,bool devour){
+  bool battery=c.BatterySaver&&lowBattery;bool paused=devour||(!interaction&&fullscreen);
   int fps=c.Fps==0?30:c.Fps;return new(battery?Math.Min(15,fps):fps,paused,battery);
  }
  // Subtract actual opaque rectangular coverage in z-order. A one-pixel gap keeps

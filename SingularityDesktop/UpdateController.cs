@@ -35,7 +35,7 @@ internal sealed class UpdateController : IDisposable
     {
         Timeout = Timeout.InfiniteTimeSpan,
     };
-    static readonly TimeSpan CheckInterval = TimeSpan.FromHours(12);
+    static readonly TimeSpan CheckInterval = TimeSpan.FromHours(1);
     readonly HttpClient http;
     readonly Button button;
     readonly Action<string> report;
@@ -47,6 +47,16 @@ internal sealed class UpdateController : IDisposable
         typeof(UpdateController).Assembly.GetName().Version ?? new Version(1, 0, 0)
     );
     AvailableRelease? available;
+    internal event Action<Version?>? AvailabilityChanged;
+
+    void SetAvailable(AvailableRelease? release)
+    {
+        if (disposed) return;
+        var previous = available?.Version;
+        available = release;
+        if (previous != release?.Version)
+            AvailabilityChanged?.Invoke(release?.Version);
+    }
     DateTimeOffset nextCheck;
     bool busy,
         disposed,
@@ -301,7 +311,8 @@ internal sealed class UpdateController : IDisposable
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(35));
-            available = await FetchLatestAsync(deadline.Token);
+            SetAvailable(await FetchLatestAsync(deadline.Token));
+            if (disposed) return;
             nextCheck = DateTimeOffset.UtcNow + CheckInterval;
             if (available != null)
             {
@@ -346,8 +357,9 @@ internal sealed class UpdateController : IDisposable
         {
             // A notification is only an invitation to check again. Never reuse its asset pins.
             Status("Refreshing release...", false);
-            var release = ValidateSnapshot(await FetchLatestAsync(token));
-            available = release;
+            var fresh = await FetchLatestAsync(token);
+            SetAvailable(fresh);
+            var release = ValidateSnapshot(fresh);
             var check = await ReadBoundedAsync(
                 release.Checksums.Url,
                 65536,
@@ -406,7 +418,9 @@ internal sealed class UpdateController : IDisposable
                     throw new InvalidDataException("Installer SHA-256 verification failed.");
             }
             Status("Rechecking release...", false);
-            ValidateSnapshot(await FetchLatestAsync(token), release);
+            var final = await FetchLatestAsync(token);
+            SetAvailable(final);
+            ValidateSnapshot(final, release);
             var info = FileVersionInfo.GetVersionInfo(path);
             if (
                 !Version.TryParse(info.ProductVersion, out var rawFileVersion)
@@ -523,7 +537,7 @@ internal sealed class UpdateController : IDisposable
             if (!disposed)
             {
                 installing = false;
-                Status("Update available - Retry", true, Color.FromArgb(242, 213, 156));
+                Status(available == null ? "Check for updates" : "Update available - Retry", true, Color.FromArgb(242, 213, 156));
                 report("Update failed: " + ex.Message);
                 MessageBox.Show(
                     button.FindForm(),

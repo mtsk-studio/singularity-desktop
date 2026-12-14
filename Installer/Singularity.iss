@@ -1,7 +1,7 @@
 #define ServiceDigest GetSHA256OfFile(SourcePath + "..\StartupLauncher\SingularityStartup.exe")
 #define AppName "Singularity Interactive Desktop"
 #ifndef AppVersion
-#define AppVersion "1.2.0"
+#define AppVersion "1.2.1"
 #endif
 #ifndef PublishDir
 #define PublishDir "..\publish"

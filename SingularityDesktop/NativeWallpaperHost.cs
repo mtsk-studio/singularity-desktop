@@ -78,11 +78,11 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
     public string RenderStatus => Ready ? "Native Direct3D 11" : "Native initializing";
     public string ActiveAdapter { get; private set; } = "";
     public string GpuDetails { get; private set; } = "";
-    string sampledTier = "";
-    int sampledFrame,
-        slowFrames;
-    double adaptiveSince;
-    bool reduced;
+    readonly GpuQualityProbe probe = new();
+    readonly Func<string, bool> canAllocate;
+    ID3D11Query? timing, beforeDisc, afterDisc;
+    bool pendingTiming, timingUnavailable;
+    double gpuSeconds;
     bool softwareAdapter;
 
     // An automatic software fallback shares CPU time with Explorer, decoding,
@@ -90,7 +90,7 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
     internal static int FrameTimer(bool idle, bool software) => idle ? 125 : software ? 66 : 8;
 
     internal static bool SlowFrame(double seconds, int fps) =>
-        seconds > Math.Max(.20, 4d / Math.Clamp(fps, 15, 240));
+        seconds > GpuQualityProbe.Budget(fps);
 
     static string Assets => Path.Combine(AppContext.BaseDirectory, "WebWallpaper");
 
@@ -107,6 +107,7 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
     {
         Detached = detached;
         this.device = device;
+        canAllocate = CanAllocate;
         this.bounds = bounds;
         this.report = report;
         this.failed = failed;
@@ -292,6 +293,7 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
         if (procedural)
         {
             StopMedia();
+            probe.Request(state.GpuQuality);
             gravity ??= new NativeGravityLayer(
                 dev!,
                 ctx!,
@@ -299,8 +301,13 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
             );
             return;
         }
-        gravity?.Dispose();
-        gravity = null;
+        if (gravity != null)
+        {
+            gravity.Dispose();
+            gravity = null;
+            probe.ResetWindow(0);
+            ReleaseTiming();
+        }
         bool staticMode = state.Static || !state.HoleEnabled;
         if (staticMode)
         {
@@ -516,7 +523,9 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
         if (dirty && time >= frameAt)
         {
             Draw(time);
-            frameAt = time + 1d / Math.Clamp(state.RenderFps, 15, 240);
+            var interval = 1d / Math.Clamp(state.RenderFps, 15, 240);
+            frameAt = gravity == null || time - frameAt >= interval
+                ? time + interval : frameAt + interval;
         }
         if (
             attached
@@ -575,7 +584,7 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
 
     void Draw(double time)
     {
-        scene!.Draw(target!, time, gravity?.Render(state, time, GravityDisplay));
+        scene!.Draw(target!, time, RenderDisc(time));
         chain!.Present(1, PresentFlags.None).CheckError();
         dirty = false;
         UpdateGraphicsStatus(time);
@@ -608,38 +617,111 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
             GpuDetails = state.HoleEnabled
                 ? (state.Static ? "Static image" : "Video (lightweight) | 1440 x 1440 source")
                 : "Space environment only";
-            sampledTier = "";
             return;
         }
-        int pixels = gravity.EffectivePixels,
-            done = gravity.Completed;
-        GpuDetails =
-            pixels > 0 ? $"Live render: {pixels} x {pixels}" : "Preparing real-time render...";
-        if (
-            sampledTier != state.GpuQuality
-            || done < sampledFrame
-            || state.Paused
-            || state.Active
-            || state.Hold
-        )
+        var pixels = gravity.Completed == 0 ? 0 : gravity.EffectivePixels;
+        GpuDetails = pixels <= 0 ? "Preparing real-time render..."
+            : $"{(probe.Testing ? "Testing" : "Live render")}: {pixels} x {pixels}";
+        var decision = probe.Observe(time, gravity.Completed, state.RenderFps,
+            state.Paused || state.Active || state.Hold || hidden || state.BatteryRestricted
+                || (state.LightSpeed == 0 && !probe.Testing),
+            gpuSeconds, canAllocate);
+        if (decision != null) adaptive(decision);
+    }
+
+    bool CanAllocate(string quality)
+    {
+        if (softwareAdapter || gpuSeconds <= 0) return false;
+        using var dx = dev!.QueryInterface<IDXGIDevice>();
+        using var adapter = dx.GetAdapter();
+        using var memory = adapter.QueryInterfaceOrNull<IDXGIAdapter3>();
+        if (memory == null) return quality == "4k";
+        try
         {
-            sampledTier = state.GpuQuality;
-            sampledFrame = done;
-            slowFrames = 0;
-            adaptiveSince = time;
-            reduced = false;
-            return;
+            var usage = memory.QueryVideoMemoryInfo(0, MemorySegmentGroup.Local);
+            ulong side = (ulong)NativeGravityLayer.Tier(quality).Pixels;
+            // RGBA mip chain, output, lookup and driver headroom.
+            ulong display = Math.Min(side, (ulong)Math.Max(256, GravityDisplay));
+            ulong bytes = side * side * 6 + display * display * 4 + 32UL * 1024 * 1024;
+            return usage.Budget > usage.CurrentUsage + bytes;
         }
-        if (done == sampledFrame)
-            return;
-        sampledFrame = done;
-        if (time - adaptiveSince < 2 || reduced)
-            return;
-        slowFrames = SlowFrame(gravity.FrameSeconds, state.RenderFps) ? slowFrames + 1 : 0;
-        if (slowFrames < 3)
-            return;
-        reduced = true;
-        adaptive("Sustained slow procedural frame completion.");
+        catch (SharpGen.Runtime.SharpGenException) { return false; }
+    }
+
+    void ReleaseTiming()
+    {
+        timing?.Dispose();
+        beforeDisc?.Dispose();
+        afterDisc?.Dispose();
+        timing = beforeDisc = afterDisc = null;
+        pendingTiming = false;
+        gpuSeconds = 0;
+    }
+
+    unsafe bool TryTiming<T>(ID3D11Query query, out T value) where T : unmanaged
+    {
+        T sample = default;
+        var result = ctx!.GetData(query, (IntPtr)(&sample), (uint)sizeof(T), AsyncGetDataFlags.DoNotFlush);
+        value = sample;
+        return result.Code == 0;
+    }
+
+    ID3D11ShaderResourceView? RenderDisc(double time)
+    {
+        if (gravity == null) return null;
+        if (gravity.LiveQuality != probe.Quality)
+        {
+            ReleaseTiming();
+            gravity.LiveQuality = probe.Quality;
+        }
+        gravity.Probing = probe.Testing;
+        if (!probe.NeedsTiming || timingUnavailable || state.Paused)
+        {
+            if (!probe.NeedsTiming && timing != null) ReleaseTiming();
+            return gravity.Render(state, time, GravityDisplay);
+        }
+
+        // Read GPU timestamps without waiting for the driver or including VSync.
+        // A missing measurement prevents promotion to large render targets.
+        if (timing == null)
+        {
+            try
+            {
+                timing = dev!.CreateQuery(new QueryDescription(QueryType.TimestampDisjoint));
+                beforeDisc = dev.CreateQuery(new QueryDescription(QueryType.Timestamp));
+                afterDisc = dev.CreateQuery(new QueryDescription(QueryType.Timestamp));
+            }
+            catch (SharpGen.Runtime.SharpGenException)
+            {
+                ReleaseTiming();
+                timingUnavailable = true;
+                return gravity.Render(state, time, GravityDisplay);
+            }
+        }
+        if (pendingTiming)
+        {
+            if (!TryTiming(timing, out QueryDataTimestampDisjoint clockData)
+                || !TryTiming(beforeDisc!, out ulong start) || !TryTiming(afterDisc!, out ulong end))
+                return gravity.Render(state, time, GravityDisplay);
+            pendingTiming = false;
+            if (!clockData.Disjoint && clockData.Frequency > 0 && end > start)
+            {
+                double seconds = (end - start) / (double)clockData.Frequency;
+                gpuSeconds = gpuSeconds == 0 ? seconds : .5 * (gpuSeconds + seconds);
+            }
+        }
+
+        if (gravity.Completed == 0) return gravity.Render(state, time, GravityDisplay);
+        int previous = gravity.Completed;
+        ctx!.Begin(timing);
+        ctx.End(beforeDisc!);
+        try { return gravity.Render(state, time, GravityDisplay); }
+        finally
+        {
+            ctx.End(afterDisc!);
+            ctx.End(timing);
+            pendingTiming = gravity.Completed > previous;
+        }
     }
 
     void Fail(Exception ex)
@@ -698,6 +780,9 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
             if (next with { Events = default } != old with { Events = default })
             {
                 scene.Apply(state);
+                if (old.Paused != next.Paused || old.RenderFps != next.RenderFps
+                    || old.Active != next.Active || old.Hold != next.Hold)
+                    probe.ResetWindow(gravity?.Completed ?? 0);
                 if (old.Paused && !next.Paused)
                     scene.RestoreEnvironment();
                 UpdateMedia();
@@ -752,7 +837,7 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
             scene.Draw(
                 rt,
                 clock.Elapsed.TotalSeconds,
-                clean ? null : gravity?.Render(state, clock.Elapsed.TotalSeconds, GravityDisplay)
+                clean ? null : RenderDisc(clock.Elapsed.TotalSeconds)
             );
             ctx.CopyResource(staging, render);
         }
@@ -811,7 +896,7 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
         if (gravity != null && dev != null && ctx != null)
         {
             var png = scene!.ProceduralSnapshot(
-                gravity.Render(state, clock.Elapsed.TotalSeconds, GravityDisplay)
+                RenderDisc(clock.Elapsed.TotalSeconds)!
             );
             return Task.FromResult<string?>(
                 JsonSerializer.Serialize(
@@ -916,6 +1001,7 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
         if (disposed || failedOnce)
             return;
         parked = false;
+        probe.ResetWindow(gravity?.Completed ?? 0);
         scene?.RestoreEnvironment();
         dirty = true;
         if (dev != null)
@@ -931,8 +1017,13 @@ internal sealed class NativeWallpaperHost : Form, IWallpaperRenderer
     {
         StopMedia();
         ctx?.ClearState();
-        gravity?.Dispose();
-        gravity = null;
+        if (gravity != null)
+        {
+            gravity.Dispose();
+            gravity = null;
+            probe.ResetWindow(0);
+            ReleaseTiming();
+        }
         scene?.Dispose();
         scene = null;
         target?.Dispose();

@@ -11,6 +11,7 @@ internal sealed class StudioForm:Form {
  readonly List<(string Key,string Text,bool Primary)> displays=[];
  readonly Dictionary<string,WallpaperProfile> secondary;
  readonly string primaryKey;readonly IReadOnlyDictionary<string,string> runtimeStatus;
+ DarkComboBox? qualityBox;
  bool rebuilding;WallpaperProfile current;readonly System.Windows.Forms.Timer statusTimer=new(){Interval=1200};Label? engineLabel,qualityStatus;readonly Func<string,string>? getQualityStatus;readonly Action<StudioForm>? commitSettings;readonly Action<StudioForm>? previewSettings;readonly System.Windows.Forms.Timer previewTimer=new(){Interval=35};readonly GraphicsAdapter[] adapters=GraphicsAdapters.Enumerate();readonly Func<string,string>? getStatus;
  public WallpaperProfile Primary=>profiles[primaryKey];
  internal void SwitchSidebarView(string view){ViewAppearance.Switch(Primary,view);sidebarRebuildPending=true;if(!sidebarRefresh.Enabled)sidebarRefresh.Start();}
@@ -92,10 +93,17 @@ internal sealed class StudioForm:Form {
  }
  void Header(string text)=>fields.Controls.Add(new Label{Text=text,Width=590,Height=34,Font=new Font("Segoe UI Semibold",13),ForeColor=Color.FromArgb(240,217,177)});
  void Explain(string text)=>fields.Controls.Add(new Label{Text=text,MaximumSize=new Size(585,0),AutoSize=true,ForeColor=Color.Silver,Margin=new Padding(0,2,0,12)});
- internal void ReflectRecovery(string key,string renderer,string quality,string reason){
+ internal void ReflectRecovery(string key,string renderer,string quality,string reason,string? previousQuality=null,string? previousRenderer=null){
   if(!profiles.TryGetValue(key,out var p))return;
+  // Do not overwrite a newer choice still queued for live preview.
+  if(previousQuality!=null&&(p.Quality!=previousQuality||p.Renderer!=previousRenderer))return;
+  bool modeChanged=p.Renderer!=renderer;
   p.Renderer=renderer;p.Quality=quality;
-  if(current==p&&tabs.SelectedIndex==1)Build();
+  if(current==p&&tabs.SelectedIndex==1){
+   if(modeChanged)Build();
+   else if(qualityBox is {IsDisposed:false,DroppedDown:false})qualityBox.SelectedIndex=Array.IndexOf(WallpaperProfile.Qualities,quality);
+   RefreshEngine();
+  }
   note.Text="Graphics safety: "+reason+" — "+renderer+" / "+quality+". You may retry manually.";
  }
  internal void ResetAllProfiles(){foreach(var key in profiles.Keys.ToArray()){var p=ResetProfile(profiles[key],key==primaryKey);profiles[key]=p;if(key!=primaryKey)secondary[key]=p;}foreach(var key in secondary.Keys.Where(k=>!profiles.ContainsKey(k)).ToArray())secondary[key]=ResetProfile(secondary[key],false);current=profiles[displays[display.SelectedIndex].Key];}
@@ -119,6 +127,7 @@ internal sealed class StudioForm:Form {
   switch(key){
    case "gold":p.Stars=1250;p.Palette="amber";p.Temperature=4800;p.Brightness=112;p.Glow=120;p.Contrast=115;p.Saturation=115;p.StarBrightness=80;break;
    case "ice":p.Stars=1900;p.RealisticSpace=true;p.SpaceDust=38;p.Palette="blue";p.Temperature=9000;p.Brightness=110;p.Glow=75;p.Contrast=135;p.Saturation=82;p.StarBrightness=115;p.DiscStyle="thin";break;
+   case "aurora":p.Palette="aurora";p.Stars=2000;p.Temperature=6200;p.Brightness=108;p.Glow=110;p.Contrast=112;p.Saturation=115;p.RealisticSpace=true;p.SpaceDust=62;p.StarBrightness=92;p.OrbitStars=true;break;
    case "cosmic":p.Palette="violet";p.Temperature=7200;p.Stars=2400;p.StarBrightness=100;p.RealisticSpace=true;p.SpaceDebris=true;p.DebrisDensity=70;p.DebrisSize=55;p.DebrisDrift=28;p.SpaceDust=65;p.OrbitStars=true;break;
    case "obsidian":p.Palette="white";p.Temperature=5500;p.Brightness=78;p.Glow=45;p.Contrast=145;p.Saturation=0;p.Stars=500;p.StarBrightness=55;p.OrbitStars=false;break;
    case "eht":p.Palette="amber";p.Temperature=3600;p.Brightness=86;p.Glow=145;p.Contrast=80;p.Saturation=130;p.Stars=0;p.StarBrightness=0;p.OrbitStars=false;break;
@@ -149,10 +158,21 @@ internal sealed class StudioForm:Form {
    var choices=new RoundedChoices(labels??values){Width=592,AccessibleName=name,Enabled=enabled};choices.SelectedIndex=Math.Max(0,Array.IndexOf(values,value));choices.SelectedIndexChanged+=(s,e)=>{set(values[choices.SelectedIndex]);QueuePreview();};fields.Controls.Add(choices);return;
   }
   var row=new FlowLayoutPanel{Width=592,Height=45,WrapContents=false,Margin=new Padding(0,0,0,6)};
-  row.Controls.Add(new Label{Text=name,Width=200,Height=36,TextAlign=ContentAlignment.MiddleLeft});var c=new DarkComboBox{Width=365,AccessibleName=name,Enabled=enabled,DropDownStyle=ComboBoxStyle.DropDownList,BackColor=Color.FromArgb(38,42,49),ForeColor=Color.White};c.Items.AddRange((labels??values).Cast<object>().ToArray());c.SelectedIndex=Math.Max(0,Array.IndexOf(values,value));c.SelectedIndexChanged+=(s,e)=>{if(c.SelectedIndex>=0){set(values[c.SelectedIndex]);QueuePreview();}};row.Controls.Add(c);fields.Controls.Add(row);
+  row.Controls.Add(new Label{Text=name,Width=200,Height=36,TextAlign=ContentAlignment.MiddleLeft});var c=new DarkComboBox{Width=365,AccessibleName=name,Enabled=enabled,DropDownStyle=ComboBoxStyle.DropDownList,BackColor=Color.FromArgb(38,42,49),ForeColor=Color.White};c.Items.AddRange((labels??values).Cast<object>().ToArray());
+  if(name=="GPU quality"){
+   qualityBox=c;
+   // An adaptive result can arrive while the list is open. Wait for the
+   // user to commit or cancel before synchronizing the closed field.
+   c.DropDownClosed+=(_,_)=>{
+    if(!c.IsDisposed&&c.IsHandleCreated)c.BeginInvoke((Action)(()=>{
+     if(!c.IsDisposed&&!c.DroppedDown&&c==qualityBox)c.SelectedIndex=Array.IndexOf(values,current.Quality);
+    }));
+   };
+  }
+  c.SelectedIndex=Math.Max(0,Array.IndexOf(values,value));c.SelectionChangeCommitted+=(s,e)=>{if(c.SelectedIndex>=0){set(values[c.SelectedIndex]);QueuePreview();}};row.Controls.Add(c);fields.Controls.Add(row);
  }
  void Check(string name,bool value,Action<bool> set){var c=new PremiumSwitch{Text=name,Checked=value,Width=580,Height=36,ForeColor=Color.White};c.CheckedChanged+=(s,e)=>{set(c.Checked);QueuePreview();};fields.Controls.Add(c);}
- void Build(){if(rebuilding||IsDisposed)return;rebuilding=true;fields.SuspendLayout();try{foreach(Control child in fields.Controls.Cast<Control>().ToArray())child.Dispose();fields.Controls.Clear();engineLabel=null;qualityStatus=null;var p=current;bool primary=display.SelectedIndex==0;
+ void Build(){if(rebuilding||IsDisposed)return;rebuilding=true;fields.SuspendLayout();try{foreach(Control child in fields.Controls.Cast<Control>().ToArray())child.Dispose();fields.Controls.Clear();engineLabel=null;qualityStatus=null;qualityBox=null;var p=current;bool primary=display.SelectedIndex==0;
   if(tabs.SelectedIndex==0){
    Header("View appearance");
     Choose("Black-hole view",p.Style,["edge","top"],v=>{ViewAppearance.Switch(p,v);BeginInvoke((Action)Build);},["Edge","Top"]);
@@ -178,11 +198,11 @@ internal sealed class StudioForm:Form {
    Header("Rendering engine");engineLabel=new Label{MaximumSize=new Size(585,0),AutoSize=true,ForeColor=Color.FromArgb(240,217,177)};fields.Controls.Add(engineLabel);qualityStatus=new Label{MaximumSize=new Size(585,0),AutoSize=true,ForeColor=Color.Silver};fields.Controls.Add(qualityStatus);RefreshEngine();Choose("Renderer",p.Renderer,WallpaperProfile.Renderers,v=>{p.Renderer=v;if(p.GpuAdapter=="cpu"&&v is "auto" or "procedural")p.GpuAdapter="auto";BeginInvoke((Action)Build);},["Video (lightweight)","Static image (minimum load)","Real-time GPU","Auto (hardware + adaptive)"]);
    var adapterKeys=new[]{"auto","cpu","distributed"}.Concat(adapters.Select(a=>a.Key)).ToArray();var adapterLabels=new[]{"Automatic (Windows)","CPU / software (Video or Static)","Distribute GPUs across displays"}.Concat(adapters.Select(a=>a.Label)).ToArray();if(!adapterKeys.Contains(p.GpuAdapter)){p.GpuAdapter="auto";}Choose("Graphics adapter",p.GpuAdapter,adapterKeys,v=>{p.GpuAdapter=v;if(v=="cpu"&&p.Renderer is "auto" or "procedural")p.Renderer="video";BeginInvoke((Action)Build);},adapterLabels);Explain("Select a GPU per display, or distribute across detected GPUs. With one display, distribution uses the adapter with the most dedicated memory. One frame uses one GPU. CPU mode uses software Video or Static.");
    Choose("GPU quality",p.Quality,WallpaperProfile.Qualities,v=>p.Quality=v,WallpaperProfile.QualityLabels,p.HoleEnabled&&(p.Renderer is "auto" or "procedural")&&p.GpuAdapter!="cpu");
-   Explain("Quality labels correspond to square black-hole render targets of 720, 1080, 1440, 2160, 4320 and 8640 pixels per side. The wallpaper still fills your display. Selected resolution is a quality ceiling, not a change in displayed size. Adaptive rendering may use a 720-pixel internal target on slower hardware. The native engine steps down when completed frames are consistently too slow or a GPU error occurs. Video is the final safe fallback.");
+   Explain("Choose the highest quality to try. Singularity tests the live frame rate and selects the best smooth setting up to that limit. If 720p is too slow, it switches to video. The disc renders in a square texture without changing your display resolution.");
    int hz=DisplayRefresh.Hz(displays[display.SelectedIndex].Key);var rates=DisplayRefresh.Options(hz);var selectedFps=p.Fps==0?0:Math.Min(p.Fps,hz);if(selectedFps>0&&!rates.Contains(selectedFps))rates=rates.Append(selectedFps).Order().ToArray();
    Choose("Frame limit",selectedFps.ToString(),new[]{"0"}.Concat(rates.Select(n=>n.ToString())).ToArray(),v=>p.Fps=int.Parse(v),new[]{"Recommended (automatic)"}.Concat(rates.Select(n=>n+" FPS")).ToArray());
    Explain("Detected refresh rate: "+hz+" Hz. Recommended balances graphics load and responsiveness; the selected cap never exceeds the display refresh rate.");
-   Explain("Rendering pauses automatically when opaque windows fully cover the display; visible gaps keep rendering active.");Check("Battery saver (static/low FPS on battery)",p.BatterySaver,v=>p.BatterySaver=v);
+   Explain("Rendering pauses automatically when opaque windows fully cover the display; visible gaps keep rendering active.");Check("Battery saver (20% or lower, or Windows low battery)",p.BatterySaver,v=>p.BatterySaver=v);
    fields.Controls.Add(Button("Preview optimized profile",()=>{
     Optimize(p,adapters,Screen.AllScreens.FirstOrDefault(x=>x.DeviceName==displays[display.SelectedIndex].Key)?.Bounds.Size??Screen.PrimaryScreen!.Bounds.Size);
     Build();PreviewNow();
@@ -203,6 +223,7 @@ internal sealed class StudioForm:Form {
    fields.Controls.Add(Button("Golden Horizon",()=>{BuiltIn(p,"gold");Build();PreviewNow(); }));Explain("Warm amber, rich disc detail and a softly illuminated star field.");
    fields.Controls.Add(Button("Glacial Void",()=>{BuiltIn(p,"ice");Build();PreviewNow(); }));Explain("Cool blue-white disc, restrained bloom and crisp contrast.");
    fields.Controls.Add(Button("Crimson Nebula",()=>{BuiltIn(p,"crimson");Build();PreviewNow(); }));Explain("Deep crimson emission, a steady dark center and subtle Edge elongation.");
+   fields.Controls.Add(Button("Emerald Aurora",()=>{BuiltIn(p,"aurora");Build();PreviewNow(); }));Explain("Emerald disc, violet and green nebula, and orbiting stars.");
    fields.Controls.Add(Button("Violet Debris Belt",()=>{BuiltIn(p,"cosmic");Build();PreviewNow(); }));Explain("Violet disc, rich nebula, drifting rocks and animated stars.");
    fields.Controls.Add(Button("Obsidian",()=>{BuiltIn(p,"obsidian");Build();PreviewNow();}));Explain("High-contrast monochrome black hole, sparse stars and restrained glow.");
    fields.Controls.Add(Button("Event Horizon (inspired)",()=>{ViewAppearance.Switch(p,"top");BuiltIn(p,"eht");Build();PreviewNow();}));Explain("A warm, soft ring inspired by radio-telescope black-hole imagery. Artistic interpretation, not an actual telescope observation.");
