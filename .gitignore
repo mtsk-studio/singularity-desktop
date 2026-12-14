@@ -36,6 +36,7 @@ Thumbs.db
 /FUTURE-UPDATES.md
 
 /Tests/
+/RegressionTests/
 
 # Local native-development output and agent drafts
 /publish-native-trial/

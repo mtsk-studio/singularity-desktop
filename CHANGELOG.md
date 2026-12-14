@@ -2,7 +2,7 @@
 
 ## [1.2.0](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.0) — 2026-12-14
 
-See the [release notes](Release/v1.2.0-notes.md) for installation and upgrade instructions.
+See the [release notes](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.0) for installation and upgrade instructions.
 
 ### User-facing changes
 
@@ -62,7 +62,7 @@ See the [release notes](Release/v1.2.0-notes.md) for installation and upgrade in
 - Fixed partial removal when another process locks a packaged file. A reproduced failure left the main DLL behind and removed the uninstall registration despite a success exit. Both signed and unsigned build scripts now generate a file list from the publish tree. Setup compiles that list into the installer. After graceful shutdown it checks access to existing package files before replacing them, changing the startup service or beginning removal. The check does not delete anything. A later lock can still race this check.
 - Added a non-elevated, uniquely named per-user integration fixture. It exercises the production Pascal setup handlers with a test entry point, actual settings serialization, the native renderer offscreen, a private hidden window and test-only shutdown events. It never registers the production application or a real startup service.
 - Video rendering uses the low-latency Media Foundation mode. It reuses a valid static preview while waiting for playback, closes the old media stream and releases decoder surfaces and the device manager on teardown. After a static frame settles, the native host asks DXGI to release unused driver buffers once. There is no change to the chosen resolution, UI or star count.
-- Added a repeatable loaded video benchmark. It samples private resident and committed memory, managed heap size, cumulative allocations, generation 2 collections and process handle counts. Resume must produce a decoded frame. The highest observed private resident sample in the three final cycle runs was 176.65 MiB during concurrent compilation. Repeating the 340-sample run after compilation peaked at 94.86 MiB. These intermediate runs preceded the video and GPU changes below. Use `RegressionTests/Measure-MemoryCycles.ps1` to compare the stages.
+- Added a repeatable loaded video benchmark. It samples private resident and committed memory, managed heap size, cumulative allocations, generation 2 collections and process handle counts. Resume must produce a decoded frame. The highest observed private resident sample in the three final cycle runs was 176.65 MiB during concurrent compilation. Repeating the 340-sample run after compilation peaked at 94.86 MiB. These intermediate runs preceded the video and GPU changes below.
 
 ### Heavy-load video and GPU follow-up
 
@@ -90,8 +90,8 @@ See [validation](docs/VALIDATION.md) for measurements and outstanding hardware a
 
 ## [1.1.0](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.1.0)
 
-Introduced native Direct3D playback, adaptive rendering, the startup service and in-app updates. [Full notes](Release/v1.1.0-notes.md)
+Introduced native Direct3D playback, adaptive rendering, the startup service and in-app updates. [Full notes](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.1.0)
 
 ## [1.0.0](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.0.0)
 
-First public release of Singularity Interactive Desktop. [Full notes](Release/RELEASE-NOTES-v1.0.0.md)
+First public release of Singularity Interactive Desktop. [Full notes](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.0.0)

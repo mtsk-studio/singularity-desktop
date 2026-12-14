@@ -8,4 +8,4 @@ The updater downloads only after a user requests installation. It checks version
 
 Version 1.2.0 and later require fresh GitHub metadata and both asset digests for each download. Routine cleanup is confined to per-user application cache folders. A confirmed purge can also remove a legacy GUID-named Temp directory if empty or containing the verified 1.1.0 installer. Unfamiliar files stop the purge. Sandbox installation tests can be blocked by Windows application control. Record that result and retain the policy.
 
-Report suspected vulnerabilities privately to the maintainer; do not publish sensitive logs, screenshots or settings. A formal security audit and public release clearance remain outstanding. See Release/RELEASE-STATUS.md.
+Report suspected vulnerabilities privately to the maintainer; do not publish sensitive logs, screenshots or settings. A formal security audit and public release clearance remain outstanding. See the [signing requirements](build/README.md#signed-builds) and [validation results](docs/VALIDATION.md).

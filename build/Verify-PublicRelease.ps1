@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if(!$Installer){$Installer=Join-Path $root 'dist\Singularity-Setup.exe'}
 if(!$InstalledExe){$InstalledExe=Join-Path $root 'publish\SingularityDesktop.exe'}
-if(!$AcceptanceFile){$AcceptanceFile=Join-Path $PSScriptRoot 'acceptance.json'}
+if(!$AcceptanceFile){$AcceptanceFile=Join-Path $root 'dist\acceptance.json'}
 $fail=New-Object 'System.Collections.Generic.List[string]'
 if(!(Test-Path (Join-Path $root 'LICENSE') -PathType Leaf) -and !(Test-Path (Join-Path $root 'LICENSE.md') -PathType Leaf)){$fail.Add('Creator must select and include an explicit open-source license.')}
 function Require([bool]$ok,[string]$message){if(!$ok){$script:fail.Add($message)}}

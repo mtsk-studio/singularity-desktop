@@ -8,7 +8,7 @@ WinGet submission **MTSKStudio.SingularityDesktop** is pending approval. The man
 
 1. Assign a new application version and prepare the final installer. Preserve all previously published versioned binaries.
 2. Update the npm package version, wrapper URL, displayed version, size and hash. Add a matching WinGet manifest directory.
-3. Run `./Release/Test-Distribution.ps1 -Installer ./dist/Singularity-Setup.exe` and verify the package lifecycle on clean Windows accounts.
-4. Review the [release checklist](../Release/RELEASE-STATUS.md) before any separate publication action.
+3. Run `./build/Test-Distribution.ps1 -Installer ./dist/Singularity-Setup.exe` and verify the package lifecycle on clean Windows accounts.
+4. Review the [packaging instructions](../build/README.md) before any separate publication action.
 
 The default verification command without an installer checks local metadata and media hashes. It does not contact a registry or publish a package.

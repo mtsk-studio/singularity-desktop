@@ -19,19 +19,18 @@ Open an issue for substantial changes before implementing them. Fork the reposit
 | Windows startup service and setup helper | [StartupLauncher](StartupLauncher/) |
 | Windows setup and uninstall logic | [Installer](Installer/) |
 | npm wrapper and candidate WinGet manifests | [Distribution](Distribution/) |
-| Build scripts, verification and release notes | [Release](Release/) |
-| Automated checks and isolated installer tests | [RegressionTests](RegressionTests/) |
+| Build tools, signing and packaging | [build](build/) |
 | Architecture, validation and README images | [docs](docs/) |
-| GitHub Actions build and test workflow | [Windows build](.github/workflows/build.yml) |
+| GitHub Actions packaging workflow | [Windows build](.github/workflows/build.yml) |
 
 ## Build and verify
 
-Use Windows x64, .NET 10 SDK and WebView2 Evergreen. Run the following from the source root:
+Follow the [Windows build instructions](build/README.md). From the repository root, run these commands in PowerShell 7.
 
-    ./Release/Test-Local.ps1 -Publish
-    ./Release/Test-Local.ps1 -Gpu
+    ./build/Test-Distribution.ps1
+    ./build/Build-Local.ps1 -PublishOnly
 
-Record runtime changes and limitations in [the changelog](CHANGELOG.md) under a new Unreleased heading. Follow [the validation guide](docs/VALIDATION.md). Test affected features, including desktop restoration, cancellation, settings persistence and resource usage. Never disable Windows security protections to test an effect. Do not commit binaries, personal settings, credentials, logs or copyrighted assets without redistribution rights.
+Test affected features locally before pushing. Describe what you tested and any limitations in your pull request. For runtime changes, check desktop restoration, cancellation, settings persistence and resource usage. Record user-facing changes in [the changelog](CHANGELOG.md). Never disable Windows security protections to test an effect. Keep local test suites, generated installers, personal settings, credentials and logs out of the repository.
 
 ## Review and licensing
 

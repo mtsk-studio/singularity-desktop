@@ -56,23 +56,14 @@ Devour uses one pre-animation screenshot for absorption and restoration. Backgro
 
 Setup uses the Windows install mode dialog. Use `/CURRENTUSER` for the current account under LocalAppData\Programs or `/ALLUSERS` for 64-bit Program Files with elevation. Each account keeps its own preferences and logon choice. The updater reads the registry entry for its own installation directory. To change scope, uninstall, decline personal data deletion, then install in the other scope. There is no automatic migration between accounts.
 
-Tray removal verifies the Inno application ID, install location and uninstaller filename. The uninstaller asks for consent before requesting shutdown. It waits up to three minutes for a cooperating process and runs a recovery and cleanup preflight before removing files. A timeout or recovery error stops removal. Both build scripts use `Release/Write-PayloadChecks.ps1` to compile relative package paths into the setup code. The preflight requests delete access without deleting the files. A sharing violation stops replacement or removal before deleting data or the service. It does not traverse unrelated folders. New locks acquired after the check can still block removal. Reconnect missing displays if restoration needs them. Repair a missing uninstaller or recovery executable before retrying.
+Tray removal verifies the Inno application ID, install location and uninstaller filename. The uninstaller asks for consent before requesting shutdown. It waits up to three minutes for a cooperating process and runs a recovery and cleanup preflight before removing files. A timeout or recovery error stops removal. Both build scripts use `build/Write-PayloadChecks.ps1` to compile relative package paths into the setup code. The preflight requests delete access without deleting the files. A sharing violation stops replacement or removal before deleting data or the service. It does not traverse unrelated folders. New locks acquired after the check can still block removal. Reconnect missing displays if restoration needs them. Repair a missing uninstaller or recovery executable before retrying.
 
 On an all-users installation, each other affected account must exit the application and use **Remove my Singularity data** from Start before global removal. This deletes that account's data after confirmation. Export presets first. Global removal stops if another account still has application data or an active session. Verify the account named in the deletion prompt, especially when using alternate credentials for elevation. Silent removal retains personal files and the optional shared service.
 
 ## Build from source
 
-Requires Windows x64, PowerShell 7, .NET 10 SDK, MSVC x64 Build Tools, the Windows SDK, Node.js 20+ for tests, WebView2 Evergreen and Inno Setup 6 for installer compilation.
+See the [Windows build instructions](../build/README.md) for prerequisites, installer packaging and verification.
 
-```powershell
-./Release/Build-Local.ps1 -PublishOnly
-```
+## Data storage and network access
 
-Obtain the WebView2 Evergreen Bootstrapper from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/), verify its Authenticode signature, and save it as `Installer\MicrosoftEdgeWebview2Setup.exe`. Run `.\Release\Build-Local.ps1` from the project root to publish, include the exact dependency license notices, verify the bootstrapper and compile `dist\Singularity-Setup.exe`. Use `-PublishOnly` for a portable publish directory with runtime and SDK license notices. Check the compiler's license before commercial use. Generated files and bootstrapper are ignored by Git.
-
-- `SingularityDesktop/`: runtime source and required visual/audio assets.
-- `Installer/`: installer recipe and original installer artwork.
-- `Release/`: release status, asset provenance and signing/verification tools.
-
-Settings and recovery files are stored in the current user's LocalAppData/Singularity/Settings. The WebView2 compatibility host uses local messaging and starts no localhost HTTP server. It blocks external resource requests, popups, downloads and permission grants. Uninstall restores owned Windows integrations where recovery succeeds. Development tests, historical snapshots and local-only build artifacts are archived separately from the publication tree.
-
+Settings and recovery files are stored in the current user's LocalAppData/Singularity/Settings. The WebView2 compatibility host uses local messaging and starts no localhost HTTP server. It blocks external resource requests, popups, downloads and permission grants. Uninstall restores owned Windows integrations where recovery succeeds.

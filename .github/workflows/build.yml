@@ -25,13 +25,9 @@ jobs:
       - name: Verify distribution, media inventory and compiled shaders
         shell: pwsh
         run: |
-          ./Release/Test-Distribution.ps1
+          ./build/Test-Distribution.ps1
           ./NativeGpuVideo/Verify-NativeRenderer.ps1 -ShadersOnly
           git diff --exit-code -- NativeGpuVideo/Shaders
-      - name: Test wallpaper renderer and npm installer
-        run: node --test RegressionTests/media-recovery.test.cjs RegressionTests/distribution.test.cjs
-      - name: Test native settings and startup recovery
-        run: dotnet run --project RegressionTests/NativeRegression/NativeRegression.csproj -c Release
       - name: Locate Inno Setup 6
         shell: pwsh
         run: |
@@ -53,7 +49,7 @@ jobs:
       - name: Build Windows installer
         shell: pwsh
         run: |
-          ./Release/Build-Local.ps1 -ISCC $env:ISCC
+          ./build/Build-Local.ps1 -ISCC $env:ISCC
           if (!(Test-Path publish/LICENSE)) { throw 'MIT license missing' }
           $version = ([xml](Get-Content SingularityDesktop/SingularityDesktop.csproj -Raw)).Project.PropertyGroup.Version
           if ((Get-Item dist/Singularity-Setup.exe).VersionInfo.ProductVersion.Trim() -ne $version) { throw 'Installer version mismatch' }

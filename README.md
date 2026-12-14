@@ -120,7 +120,7 @@ Singularity adapts to hardware instead of forcing a high-resolution shader on ev
 
 The design target is 100–150 MiB of private resident memory during normal native playback. Resolution, additional displays, graphics drivers and active effects affect usage. For measured results and the distinction between renderer and whole-app memory, see [performance testing](docs/VALIDATION.md).
 
-See the [technical guide](docs/TECHNICAL.md) and [release evidence](Release/RELEASE-STATUS.md) for details and testing limitations.
+See the [technical guide](docs/TECHNICAL.md) for details on how the renderer and recovery system work.
 
 ## Privacy and safety
 
@@ -137,22 +137,10 @@ Requirements: Windows x64, .NET 10 SDK, MSVC x64 Build Tools and Windows SDK, We
 ```powershell
 git clone https://github.com/mtsk-studio/singularity-desktop.git
 cd singularity-desktop
-.\Release\Build-Local.ps1 -PublishOnly
+.\build\Build-Local.ps1 -PublishOnly
 ```
 
-For an installer, obtain the official [Microsoft WebView2 Evergreen Bootstrapper](https://developer.microsoft.com/microsoft-edge/webview2/), save it under Installer/MicrosoftEdgeWebview2Setup.exe, and run Release/Build-Local.ps1 with the appropriate Inno Setup compiler path. The build verifies the bootstrapper signature.
-
-Run the regression suite from PowerShell 7 at the repository root.
-
-```powershell
-./Release/Test-Local.ps1
-./Release/Test-Local.ps1 -Gpu
-dotnet run --project RegressionTests/NativeRegression -c Release -- --desktop-benchmark
-```
-
-The GPU checks require an interactive Direct3D 11 desktop and Windows SDK shader compiler. The desktop benchmark opens an offscreen renderer with a hidden settings form. It does not attach a wallpaper to Explorer. See [architecture](docs/TECHNICAL.md), [verification](docs/VALIDATION.md), and the [release checklist](Release/RELEASE-STATUS.md).
-
-For an isolated installation test, run `./RegressionTests/Test-InstallerLifecycle.ps1` from non-elevated PowerShell 7. It creates and removes a uniquely named per-user test app with real Inno Setup handlers, test settings and an offscreen renderer. It exercises upgrades, retries, locked files and hidden shutdown without using your regular installation. The [validation guide](docs/VALIDATION.md) covers the separate Windows Sandbox tests for the production installer and the optional memory stress test.
+See the [build instructions](build/README.md) to compile a Windows installer, verify its contents or prepare a signed build. The [changelog](CHANGELOG.md) links to each version on GitHub Releases.
 
 Generated binaries, personal settings and local audit files are excluded from the source repository.
 
@@ -167,4 +155,3 @@ Original project code and creator-owned artwork are available under the [MIT Lic
 The original black-hole artwork was created using a custom simulation. Singularity is independently developed by MTSK Studio.
 
 <p align="center"><a href="https://github.com/mtsk-studio">MTSK Studio</a>  |  <a href="https://www.instagram.com/mtsk.studio/">Instagram</a></p>
-
