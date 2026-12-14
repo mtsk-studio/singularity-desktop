@@ -10,6 +10,20 @@ Use GitHub Issues. Include the application version, Windows build, GPU and drive
 
 Open an issue for substantial changes before implementing them. Fork the repository, create a focused branch, and submit a pull request describing the change and verification performed. Keep unrelated changes separate.
 
+## Where to make changes
+
+| Area | Source |
+| --- | --- |
+| Application, settings, tray, updater and browser fallback | [SingularityDesktop](SingularityDesktop/) |
+| Direct3D renderer and shaders | [NativeGpuVideo](NativeGpuVideo/) |
+| Windows startup service and setup helper | [StartupLauncher](StartupLauncher/) |
+| Windows setup and uninstall logic | [Installer](Installer/) |
+| npm wrapper and candidate WinGet manifests | [Distribution](Distribution/) |
+| Build scripts, verification and release notes | [Release](Release/) |
+| Automated checks and isolated installer tests | [RegressionTests](RegressionTests/) |
+| Architecture, validation and README images | [docs](docs/) |
+| GitHub Actions build and test workflow | [Windows build](.github/workflows/build.yml) |
+
 ## Build and verify
 
 Use Windows x64, .NET 10 SDK and WebView2 Evergreen. Run the following from the source root:

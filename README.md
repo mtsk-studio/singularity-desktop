@@ -38,7 +38,7 @@ Transform Windows into an interactive cosmic environment with cinematic black-ho
 
 **Already on 1.1.0?** Close Studio, finish any desktop effects and select **Check for updates** in the sidebar. Select **Update available - 1.2.0** to install. You can also run the [official installer](https://github.com/mtsk-studio/singularity-desktop/releases/download/v1.2.0/Singularity-Setup.exe) over your existing installation.
 
-See the [full changelog](CHANGELOG.md), [validation results](docs/VALIDATION.md) and [remaining work](FUTURE-UPDATES.md).
+See the [full changelog](CHANGELOG.md) and [validation results](docs/VALIDATION.md).
 
 ## Two perspectives, one singularity
 
