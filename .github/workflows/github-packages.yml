@@ -1,4 +1,4 @@
-name: Publish installer CLI to GitHub Packages
+name: Publish installer CLI to npm and GitHub Packages
 
 on:
   release:
@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write
 
 concurrency: singularity-github-packages
 
@@ -16,9 +17,6 @@ jobs:
     if: github.repository == 'mtsk-studio/singularity-desktop' && (github.event_name == 'workflow_dispatch' || !github.event.release.prerelease)
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    env:
-      REGISTRY: https://npm.pkg.github.com
-      PACKAGE: '@mtsk-studio/singularity-desktop'
     steps:
       - name: Select the latest stable Windows release
         id: release
@@ -35,14 +33,21 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         if: steps.release.outputs.tag
         with:
           ref: refs/tags/${{ steps.release.outputs.tag }}
           sparse-checkout: Distribution/npm
           persist-credentials: false
 
-      - name: Validate the installer and stage a scoped copy
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: steps.release.outputs.tag
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Validate the installer and stage both packages
+        id: stage
         if: steps.release.outputs.tag
         run: |
           mkdir "$RUNNER_TEMP/cli"
@@ -66,30 +71,74 @@ jobs:
           assert(cli.includes("const url = '" + asset.browser_download_url + "'"));
           assert(cli.includes("const size = " + asset.size + ";"));
           assert(cli.includes("const sha = '" + asset.digest.slice(7).toUpperCase() + "'"));
-          pkg.name = process.env.PACKAGE;
+          NODE
+          cp -R "$RUNNER_TEMP/cli" "$RUNNER_TEMP/github-cli"
+          cd "$RUNNER_TEMP/github-cli"
+          node <<'NODE'
+          const fs = require('node:fs');
+          const pkg = require('./package.json');
+          pkg.name = '@mtsk-studio/' + pkg.name;
           fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
           NODE
-          npm pack --ignore-scripts
 
-      - name: Publish and verify the registry copy
-        if: steps.release.outputs.tag
-        env:
-          NODE_AUTH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.release.outputs.tag }}
-        run: |
-          cd "$RUNNER_TEMP/cli"
-          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/github-npmrc"
-          printf '%s\n' '@mtsk-studio:registry=https://npm.pkg.github.com' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
-          spec="$PACKAGE@${TAG#v}"
-          if ! npm view "$spec" version --registry="$REGISTRY" > /dev/null 2> "$RUNNER_TEMP/lookup.log"; then
-            grep -q 'E404' "$RUNNER_TEMP/lookup.log" || { cat "$RUNNER_TEMP/lookup.log"; exit 1; }
-            npm publish ./*.tgz --registry="$REGISTRY" --access public --ignore-scripts
+          # Both registries are immutable per version. A retry verifies the copy
+          # already there and publishes only a missing version.
+          cat > "$RUNNER_TEMP/publish-cli.sh" <<'BASH'
+          set -euo pipefail
+          export NPM_CONFIG_REGISTRY="$1"
+          version=$(node -p "require('./package.json').version")
+          spec="$(node -p "require('./package.json').name")@$version"
+          if npm view "$spec" version --prefer-online > /dev/null 2> lookup.log; then
+            echo "$spec exists at $1. Verifying its contents."
+          else
+            grep -q 'E404' lookup.log || { cat lookup.log; exit 1; }
+            npm publish --access public --ignore-scripts --tag latest
           fi
           mkdir verified
-          npm pack "$spec" --registry="$REGISTRY" --ignore-scripts --prefer-online --pack-destination=verified
+          npm pack "$spec" --ignore-scripts --prefer-online --pack-destination=verified
           tar -xzf verified/*.tgz -C verified
-          for file in package.json install.cjs README.md LICENSE; do
-            cmp "$file" "verified/package/$file"
+          # Earlier npm versions were packed on Windows. Ignore CRLF differences.
+          for file in install.cjs README.md LICENSE; do
+            diff --strip-trailing-cr -q "$file" "verified/package/$file"
           done
-          echo "Verified $spec from $REGISTRY" >> "$GITHUB_STEP_SUMMARY"
-          GH_TOKEN="$NODE_AUTH_TOKEN" gh api "users/$GITHUB_REPOSITORY_OWNER/packages/npm/singularity-desktop" --jq '{name,visibility,html_url,repository:.repository.full_name}'
+          node -e "require('node:assert/strict').deepEqual(require('./package.json'),require('./verified/package/package.json'))"
+          echo "Verified $spec from $1" >> "$GITHUB_STEP_SUMMARY"
+          BASH
+
+      - name: Publish and verify GitHub Packages
+        if: steps.stage.outcome == 'success'
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/github-cli"
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/github-npmrc"
+          printf '%s\n' '@mtsk-studio:registry=https://npm.pkg.github.com' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          bash "$RUNNER_TEMP/publish-cli.sh" https://npm.pkg.github.com
+
+      - name: Publish and verify npmjs.org with trusted publishing
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+        run: |
+          cd "$RUNNER_TEMP/cli"
+          npm --version
+          # Check the trust relationship on manual runs even when this version
+          # is already published. Discard the short-lived credential immediately.
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          url.searchParams.set('audience', 'npm:registry.npmjs.org');
+          const identity = await fetch(url, {
+            headers: { authorization: 'Bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN }
+          });
+          assert(identity.ok, 'GitHub Actions could not issue an identity token');
+          const {value} = await identity.json();
+          const exchange = await fetch('https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/singularity-desktop', {
+            method: 'POST', headers: { authorization: 'Bearer ' + value }, redirect: 'error'
+          });
+          assert(exchange.ok, 'npm trusted publisher check failed, HTTP ' + exchange.status);
+          assert((await exchange.json()).token, 'npm did not issue a credential');
+          console.log('Verified npm trusted publishing for singularity-desktop');
+          NODE
+          fi
+          bash "$RUNNER_TEMP/publish-cli.sh" https://registry.npmjs.org
