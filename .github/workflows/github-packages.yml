@@ -1,0 +1,95 @@
+name: Publish installer CLI to GitHub Packages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: singularity-github-packages
+
+jobs:
+  publish:
+    if: github.repository == 'mtsk-studio/singularity-desktop' && (github.event_name == 'workflow_dispatch' || !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      REGISTRY: https://npm.pkg.github.com
+      PACKAGE: '@mtsk-studio/singularity-desktop'
+    steps:
+      - name: Select the latest stable Windows release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/release.json"
+          tag=$(jq -r .tag_name "$RUNNER_TEMP/release.json")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ -n "$EVENT_TAG" && "$EVENT_TAG" != "$tag" ]]; then
+            echo "Skipping older release $EVENT_TAG"
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.release.outputs.tag
+        with:
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          sparse-checkout: Distribution/npm
+          persist-credentials: false
+
+      - name: Validate the installer and stage a scoped copy
+        if: steps.release.outputs.tag
+        run: |
+          mkdir "$RUNNER_TEMP/cli"
+          cp Distribution/npm/{package.json,README.md,LICENSE,install.cjs} "$RUNNER_TEMP/cli/"
+          cd "$RUNNER_TEMP/cli"
+          node --check install.cjs
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const pkg = require('./package.json');
+          const release = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/release.json'));
+          const asset = release.assets.find(a => a.name === 'Singularity-Setup.exe');
+          const cli = fs.readFileSync('install.cjs', 'utf8');
+          assert.equal(pkg.name, 'singularity-desktop');
+          assert.equal('v' + pkg.version, release.tag_name);
+          assert.equal(pkg.repository.url, 'git+https://github.com/' + process.env.GITHUB_REPOSITORY + '.git');
+          assert.equal(pkg.bin['singularity-desktop'], 'install.cjs');
+          assert(!pkg.scripts && !pkg.publishConfig);
+          assert.equal(asset.state, 'uploaded');
+          assert.match(asset.digest, /^sha256:[a-f0-9]{64}$/);
+          assert(cli.includes("const url = '" + asset.browser_download_url + "'"));
+          assert(cli.includes("const size = " + asset.size + ";"));
+          assert(cli.includes("const sha = '" + asset.digest.slice(7).toUpperCase() + "'"));
+          pkg.name = process.env.PACKAGE;
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          NODE
+          npm pack --ignore-scripts
+
+      - name: Publish and verify the registry copy
+        if: steps.release.outputs.tag
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          cd "$RUNNER_TEMP/cli"
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/github-npmrc"
+          printf '%s\n' '@mtsk-studio:registry=https://npm.pkg.github.com' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          spec="$PACKAGE@${TAG#v}"
+          if ! npm view "$spec" version --registry="$REGISTRY" > /dev/null 2> "$RUNNER_TEMP/lookup.log"; then
+            grep -q 'E404' "$RUNNER_TEMP/lookup.log" || { cat "$RUNNER_TEMP/lookup.log"; exit 1; }
+            npm publish ./*.tgz --registry="$REGISTRY" --access public --ignore-scripts
+          fi
+          mkdir verified
+          npm pack "$spec" --registry="$REGISTRY" --ignore-scripts --prefer-online --pack-destination=verified
+          tar -xzf verified/*.tgz -C verified
+          for file in package.json install.cjs README.md LICENSE; do
+            cmp "$file" "verified/package/$file"
+          done
+          echo "Verified $spec from $REGISTRY" >> "$GITHUB_STEP_SUMMARY"
+          GH_TOKEN="$NODE_AUTH_TOKEN" gh api "users/$GITHUB_REPOSITORY_OWNER/packages/npm/singularity-desktop" --jq '{name,visibility,html_url,repository:.repository.full_name}'
