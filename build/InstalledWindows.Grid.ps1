@@ -1,5 +1,5 @@
-# Compare the same capture with and without Explorer grid alignment in the hosted guest.
-function Test-GridCapture($view) {
+# Exercise both views with free placement, then check the incompatible layout.
+function Test-GridCapture($view, [scriptblock]$bothViews) {
     if ($env:ISOLATION -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true' -or
         $env:BASELINE -ne 'clean' -or $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch') {
         throw 'Grid comparison requires the clean hosted test VM.'
@@ -61,11 +61,14 @@ public static class ExplorerGrid {
     $original = [ExplorerGrid]::Alignment($null)
     Write-Host "Explorer grid alignment default $original"
     try {
-        $changed = [ExplorerGrid]::Alignment(!$original)
-        if ($changed -eq $original) { throw 'Explorer did not change alignment' }
+        if ([ExplorerGrid]::Alignment($false)) { throw 'Free placement unavailable' }
         Start-Sleep -Seconds 1
-        Write-Host "Explorer grid alignment comparison $changed"
-        Test-ExplorerCapture $view
+        Write-Host 'Explorer grid alignment disabled for both views'
+        & $bothViews
+        if (![ExplorerGrid]::Alignment($true)) { throw 'Grid comparison unavailable' }
+        Start-Sleep -Seconds 1
+        Write-Host 'Explorer grid alignment enabled for refusal check'
+        Test-ExplorerCapture $view -ExpectGridRefusal
     } finally {
         if ([ExplorerGrid]::Alignment($original) -ne $original) { throw 'Alignment restore failed' }
         Write-Host "Explorer grid alignment restored $original"

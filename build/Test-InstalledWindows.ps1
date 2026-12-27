@@ -119,14 +119,17 @@ function Test-Window($initial, $next) {
     Start-Sleep -Seconds 2
     Test-WallpaperMotion $next
     if ($env:BASELINE -in 'clean', '1.2.1') {
-        Test-ExplorerCapture $next
-        Invoke-AppButton 'Appearance'
-        $caption = if ($initial -eq 'edge') { 'Edge View' } else { 'Top View' }
-        Invoke-AppButton $caption
-        Confirm-View $initial
-        Invoke-AppButton 'Appearance'
-        Test-ExplorerCapture $initial
-        if ($env:BASELINE -eq 'clean') { Test-GridCapture $initial }
+        $bothViews = {
+            Test-ExplorerCapture $next
+            Invoke-AppButton 'Appearance'
+            $caption = if ($initial -eq 'edge') { 'Edge View' } else { 'Top View' }
+            Invoke-AppButton $caption
+            Confirm-View $initial
+            Invoke-AppButton 'Appearance'
+            Test-ExplorerCapture $initial
+        }
+        if ($env:BASELINE -eq 'clean') { Test-GridCapture $initial $bothViews }
+        else { & $bothViews }
         Invoke-AppButton 'Appearance'
         Invoke-AppButton "$next View"
         Confirm-View $next

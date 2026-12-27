@@ -1,5 +1,5 @@
 # Invoke only inside the isolated hosted VM test. Drag only a new, uniquely named fixture.
-function Test-ExplorerCapture($view) {
+function Test-ExplorerCapture($view, [switch]$ExpectGridRefusal) {
     if ($env:ISOLATION -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') {
         throw 'Explorer tests require a disposable hosted VM.'
     }
@@ -61,7 +61,8 @@ function Test-ExplorerCapture($view) {
     do {
         Start-Sleep -Milliseconds 400
         $events = @(Get-Content $activity | Select-Object -Skip $offset)
-    } until ($events -match "(Ejected|Capture failed): $name" -or (Get-Date) -ge $until)
+    } until ($events -match "(Ejected|Capture failed): $name" -or
+        $events -match 'Capture paused.*Align icons to grid' -or (Get-Date) -ge $until)
     $events | ForEach-Object { Write-Host "During $view capture $_" }
     Wait-ForCondition 'fixture visible again and recovery journal cleared' {
         $returned = $desktop.FindFirst($desc, $match)
@@ -70,7 +71,13 @@ function Test-ExplorerCapture($view) {
     }
     if ((Get-FileHash $file).Hash -ne $digest) { throw 'Fixture changed' }
     Write-Host "PASS $view fixture intact and visible after drag"
-    if (!($events -match "(Absorbing|Clearing effect circle): $name") -or
+    if ($ExpectGridRefusal) {
+        if (!($events -match 'Capture paused.*Align icons to grid') -or
+            ($events -match 'Absorbing:|Clearing effect circle:|Icon hidden:|Ejected:|Capture failed:|Recycled:')) {
+            throw 'Expected refusal before any capture action with grid alignment enabled'
+        }
+        Write-Host "PASS $view refused capture with grid alignment enabled"
+    } elseif (!($events -match "(Absorbing|Clearing effect circle): $name") -or
         !($events -match "Icon hidden: $name") -or !($events -match "Ejected: $name") -or
         ($events -match 'Capture failed:')) {
         "$revision $view Explorer capture incomplete" | Add-Content "$env:RUNNER_TEMP\capture-failure.txt"
