@@ -190,40 +190,18 @@ sealed partial class MainForm : Form
             },
             "%"
         );
-        var rotationGroup = new Panel
+        var rotationGroup = new EdgeRotationControl(cfg.Rotation, LabelFor)
         {
-            Width = 275,
-            Height = 56,
-            Margin = new Padding(0, 4, 0, 0),
             Visible = cfg.Style == "edge",
         };
-        var rotationLabel = LabelFor("Edge rotation  " + cfg.Rotation + " degrees");
-        rotationLabel.AutoSize = false;
-        rotationLabel.Size = new Size(275, 23);
-        rotationLabel.Location = new Point(0, 0);
-        rotationGroup.Controls.Add(rotationLabel);
-        var rotationBar = new SmoothTrackBar
-        {
-            AccessibleName = "Edge rotation",
-            Minimum = 0,
-            Maximum = 360,
-            Value = cfg.Rotation,
-            TickStyle = TickStyle.None,
-            Width = 275,
-            Height = 29,
-            Location = new Point(0, 23),
-            SmallChange = 1,
-            LargeChange = 15,
-        };
+        var rotationBar = rotationGroup.Slider;
         WireSlider(rotationBar);
         rotationBar.ValueChanged += (s, e) =>
         {
             lastSliderChange = watch.Elapsed.TotalSeconds;
             cfg.Rotation = rotationBar.Value;
-            rotationLabel.Text = "Edge rotation  " + cfg.Rotation + " degrees";
             Changed();
         };
-        rotationGroup.Controls.Add(rotationBar);
         side.Controls.Add(rotationGroup);
         var starsBar = Slider("Star count", 0, 10000, cfg.Stars, v => cfg.Stars = v);
         var orbitCheck = new PremiumSwitch
