@@ -203,7 +203,9 @@ internal sealed class UpdateController : IDisposable
             || uri.Host == "objects.githubusercontent.com"
         );
 
-    async Task<HttpResponseMessage> GetAsync(Uri uri, CancellationToken token)
+    internal static async Task<HttpResponseMessage> GetAsync(
+        HttpClient http, Uri uri, CancellationToken token
+    )
     {
         for (int i = 0; i < 6; i++)
         {
@@ -250,7 +252,7 @@ internal sealed class UpdateController : IDisposable
         long? exact = null
     )
     {
-        using var res = await GetAsync(uri, token);
+        using var res = await GetAsync(http, uri, token);
         if (
             res.Content.Headers.ContentLength is long n
             && (n > max || exact.HasValue && n != exact.Value)
@@ -273,7 +275,7 @@ internal sealed class UpdateController : IDisposable
         return output.ToArray();
     }
 
-    static void VerifyDigest(string actual, string? digest)
+    internal static void VerifyDigest(string actual, string? digest)
     {
         if (digest != null && !actual.Equals(digest[7..], StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("GitHub asset digest mismatch.");
@@ -371,7 +373,7 @@ internal sealed class UpdateController : IDisposable
             VerifyDigest(expected, release.Installer.Digest);
             directory = UpdateCache.Create();
             var path = Path.Combine(directory, InstallerName);
-            using (var response = await GetAsync(release.Installer.Url, token))
+            using (var response = await GetAsync(http, release.Installer.Url, token))
             {
                 if (
                     response.Content.Headers.ContentLength is long length

@@ -27,10 +27,11 @@ Open an issue for substantial changes before implementing them. Fork the reposit
 
 Follow the [Windows build instructions](build/README.md). From the repository root, run these commands in PowerShell 7.
 
+    dotnet test Tests/Tests.csproj -c Release -r win-x64 --nologo -warnaserror
     ./build/Test-Distribution.ps1
     ./build/Build-Local.ps1 -PublishOnly
 
-Test affected features locally before pushing. Describe what you tested and any limitations in your pull request. For runtime changes, check desktop restoration, cancellation, settings persistence and resource usage. Record user-facing changes in [the changelog](CHANGELOG.md). Never disable Windows security protections to test an effect. Keep local test suites, generated installers, personal settings, credentials and logs out of the repository.
+Test affected features locally before pushing. Describe what you tested and any limitations in your pull request. For runtime changes, check desktop restoration, cancellation, settings persistence and resource usage. Record user-facing changes in [the changelog](CHANGELOG.md). Never disable Windows security protections to test an effect. Commit regression tests in [Tests](Tests/) alongside fixes. Use temporary directories and simulated HTTP responses. Never target a real profile or launch an installer from a test. Keep generated installers, personal settings, credentials and logs out of the repository.
 
 ## Review and licensing
 

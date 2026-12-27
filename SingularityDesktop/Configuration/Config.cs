@@ -294,12 +294,20 @@ sealed class Config : IViewAppearance
 
     public static Config Load()
     {
+        var c = LoadSettings(FileName);
+        c.BindPrimary(Screen.PrimaryScreen?.DeviceName ?? "");
+        GpuRecovery.Restore(c);
+        return c;
+    }
+
+    internal static Config LoadSettings(string fileName)
+    {
         Config c;
-        if (!File.Exists(FileName))
-            c = ReadLastGood() ?? new();
+        if (!File.Exists(fileName))
+            c = ReadLastGood(fileName) ?? new();
         else
         {
-            var raw = File.ReadAllText(FileName);
+            var raw = File.ReadAllText(fileName);
             try
             {
                 using var doc = JsonDocument.Parse(raw);
@@ -359,27 +367,27 @@ sealed class Config : IViewAppearance
                     c.Version = Math.Min(c.Version, 15);
                 if (c.Version < CurrentVersion)
                 {
-                    var backup = FileName + ".before-v" + CurrentVersion;
+                    var backup = fileName + ".before-v" + CurrentVersion;
                     if (!File.Exists(backup))
-                        File.Copy(FileName, backup);
+                        File.Copy(fileName, backup);
                 }
                 c = Normalize(c);
             }
             catch (JsonException)
             {
                 // Do not silently destroy corrupt data or grant integrations.
-                var backup = FileName + ".corrupt-" + Guid.NewGuid().ToString("N");
-                File.Copy(FileName, backup);
+                var backup = fileName + ".corrupt-" + Guid.NewGuid().ToString("N");
+                File.Copy(fileName, backup);
                 c = new() { BlackHoleRecycleIcon = false };
                 var recovered = false;
-                var previous = ReadLastGood();
+                var previous = ReadLastGood(fileName);
                 if (previous != null)
                 {
                     c = previous;
                     recovered = true;
                 }
                 File.AppendAllText(
-                    Path.Combine(Program.DataRoot, "activity.log"),
+                    Path.Combine(Path.GetDirectoryName(fileName)!, "activity.log"),
                     "Invalid settings preserved at "
                         + Path.GetFileName(backup)
                         + (
@@ -391,8 +399,6 @@ sealed class Config : IViewAppearance
                 );
             }
         }
-        c.BindPrimary(Screen.PrimaryScreen?.DeviceName ?? "");
-        GpuRecovery.Restore(c);
         return c;
     }
 
@@ -423,9 +429,9 @@ sealed class Config : IViewAppearance
         return true;
     }
 
-    static Config? ReadLastGood()
+    static Config? ReadLastGood(string fileName)
     {
-        var path = FileName + ".last-good";
+        var path = fileName + ".last-good";
         if (!File.Exists(path))
             return null;
         try

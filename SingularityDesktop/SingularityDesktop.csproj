@@ -175,5 +175,6 @@
   </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="NativeRegression" />
+    <InternalsVisibleTo Include="Tests" />
   </ItemGroup>
 </Project>
