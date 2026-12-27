@@ -43,6 +43,7 @@ function Test-WallpaperMotion($view) {
     $colors = ($before | Sort-Object -Unique).Count
     Write-Host "No visible motion for $view, $colors colors and $changed changed samples"
     $script:motionFailures += $view
+    Write-Host "Desktop layers $([DesktopProbe]::Layers($false))"
     $x = [int]($screen.Bounds.Width / 2)
     $y = [int]($screen.Bounds.Height / 2)
     Write-Host "Center window $([DesktopProbe]::At($x,$y))"
@@ -75,6 +76,20 @@ function Test-WallpaperMotion($view) {
         })
         Write-Host "DXGI Present stop events for $view in four seconds, PID $appId, count $($events.Count)"
     } catch { Write-Warning $_.Exception.Message }
+    # This comparison cannot clear a failed measurement. Run it only after
+    # the candidate fails, so it cannot prime the shell before an upgrade.
+    if ((Get-Item "$dir\SingularityDesktop.dll").VersionInfo.ProductVersion -like "*$env:BUILD_SHA*") {
+        Write-Host "Requesting the Explorer wallpaper worker $([DesktopProbe]::Layers($true))"
+        Start-Sleep -Seconds 2
+        $first = @(Get-WallpaperSample)
+        Start-Sleep -Milliseconds 850
+        $second = @(Get-WallpaperSample)
+        $delta = 0
+        for ($i = 0; $i -lt $first.Count; $i++) {
+            if ($first[$i] -ne $second[$i]) { $delta++ }
+        }
+        Write-Host "Post-request $view changed $delta samples. $([DesktopProbe]::Layers($false))"
+    }
 }
 
 function Test-SettingsSections {

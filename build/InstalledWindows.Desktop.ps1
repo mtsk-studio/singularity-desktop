@@ -41,6 +41,12 @@ public static class DesktopProbe {
             throw new InvalidOperationException("Hosted VM required");
         var center = new Point(width / 2, height / 2);
         var root = GetAncestor(WindowFromPoint(center), 2);
+        int pid;
+        GetWindowThreadProcessId(root, out pid);
+        if (pid == 0) return;
+        using (var process = System.Diagnostics.Process.GetProcessById(pid))
+            if (!String.Equals(process.ProcessName, "SystemPropertiesPerformance",
+                StringComparison.OrdinalIgnoreCase)) return;
         Bounds b;
         const int Caption = 0x00c00000;
         if (root == IntPtr.Zero || !GetWindowRect(root, out b) ||
@@ -50,6 +56,29 @@ public static class DesktopProbe {
         if (!SetWindowPos(root, IntPtr.Zero, width - (b.right - b.left), 0, 0, 0,
             NoSize | NoZOrder | NoActivate | Async))
             throw new System.ComponentModel.Win32Exception();
+    }
+    [DllImport("user32.dll")] static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint message,
+        IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
+
+    public static string Layers(bool requestWorker) {
+        var prog = FindWindow("Progman", null);
+        if (prog == IntPtr.Zero) return "No Progman";
+        bool raised = (GetWindowLong(prog, -20) & 0x00200000) != 0;
+        if (requestWorker && raised && Environment.GetEnvironmentVariable("ISOLATION") == "github-hosted" &&
+            Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") {
+            IntPtr result;
+            SendMessageTimeout(prog, 0x052c, (IntPtr)13, (IntPtr)1, 2, 1000, out result);
+        }
+        var layers = new System.Text.StringBuilder("Raised=" + raised);
+        for (var w = GetWindow(prog, 5); w != IntPtr.Zero && layers.Length < 512; w = GetWindow(w, 2)) {
+            var name = new System.Text.StringBuilder(128);
+            GetClassName(w, name, name.Capacity);
+            layers.AppendFormat(" {0} visible={1} ex={2:X}", name, IsWindowVisible(w), GetWindowLong(w,-20));
+        }
+        return layers.ToString();
     }
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
     [DllImport("user32.dll")] static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int size);
