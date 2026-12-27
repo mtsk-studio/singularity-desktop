@@ -48,6 +48,18 @@ On [Windows Server 2022](https://github.com/mtsk-studio/singularity-desktop/acti
 
 A separate offline Windows 11 Sandbox blocked all three unsigned installers under Application Control before setup began. Windows protections were left in place. Client Windows playback on a physical GPU, sign-in startup, all-users installation, crash recovery, mixed DPI, full renderer coverage and publisher signing remain unverified for this candidate.
 
+### Windows 11 GPU and Explorer follow-up
+
+In a disposable Windows 11 Enterprise 26100 sandbox, Edge loaded the browser renderer from `677b0bf` with a test WebView message interface. All 44 checked files matched the source archive. Hardware WebGL used Intel UHD via ANGLE D3D11. Edge View and Top View both changed pixels, paused and resumed. The MP4 frame counters advanced by 72 and 69 respectively over about 1.15 seconds per view. At 1080 square, the procedural renderer completed 51 and 49 additional frames over about 1.8 seconds per view. Synthetic icon events reached the landing callback and cleared the effect canvas.
+
+All 28 WAV files decoded to nonzero samples. Five icon effects produced a Web Audio signal and muting produced silence. In a second Windows 11 sandbox, WinMM opened and closed a 44.1 kHz stereo PCM device. These checks do not establish installed-app playback, audible output or native WebView2 integration. Application Control blocked launch of the unsigned app and installer. Neither sandbox ran the installed application.
+
+The [Server 2022 diagnostic run](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52110684924) found the same icon hiding failure in public 1.2.1 and the refactored app. The diagnostic build requested (−5000, −5000) and observed (15, 2). In the [grid comparison](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52111155114/job/161134248877) the same file was hidden and ejected after grid alignment was turned off in the clean VM. The VM reported zero wave output devices.
+
+An independent Windows 11 Explorer probe observed both requested off-screen points immediately. With alignment on, both moved to (14, 2) within 500 ms. With alignment off, both stayed exact. Restoring alignment left the test file one grid row below its original position with the same SHA-256. Only the disposable test environments changed Explorer settings.
+
+The [Windows build at `1d3ba68`](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52112060378) passed 27 tests with zero skipped and verified 47 media hashes. The app checks the Explorer layout before capture and verifies the exact parked icon again before completion.
+
 ## Historical 1.2.0 validation
 
 These results summarize local checks on the Windows renderer and installer. See the [release](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.0) for the public binary and its SHA-256 checksum.

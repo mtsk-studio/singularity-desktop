@@ -53,6 +53,10 @@ npx singularity-desktop
 - **Window effects** — Animate windows as they close and adjust the speed and sound.
 - **Classic Devour** — Enable Devour and press <kbd>Ctrl</kbd> + <kbd>D</kbd> to pull the desktop into the black hole. Press the shortcut again or <kbd>Esc</kbd> to restore it.
 
+### Icon capture
+
+Capture needs free icon placement. Right-click an empty area of the desktop and open **View** to check **Auto arrange icons** and **Align icons to grid**. Both must be off for capture. Singularity leaves these settings unchanged. Re-enabling alignment in Explorer can rearrange icons.
+
 ### Performance and graphics
 
 Choose a static wallpaper, video playback, or real-time GPU rendering. In real-time mode, **GPU quality** sets the maximum resolution. Singularity adjusts the resolution for each display to keep motion smooth.
