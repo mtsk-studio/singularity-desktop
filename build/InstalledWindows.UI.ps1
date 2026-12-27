@@ -46,6 +46,7 @@ function Test-WallpaperMotion($view) {
     $x = [int]($screen.Bounds.Width / 2)
     $y = [int]($screen.Bounds.Height / 2)
     Write-Host "Center window $([DesktopProbe]::At($x,$y))"
+    Write-Host "Disc window $([DesktopProbe]::At($x - 62,$y))"
     $lit | Group-Object | Sort-Object Count -Descending | Select-Object -First 3 |
         ForEach-Object { Write-Host ('Dominant visible RGB {0:X6}, count {1}' -f ([int]$_.Name -band 0xFFFFFF),$_.Count) }
     $background = [DesktopProbe]::Background('')

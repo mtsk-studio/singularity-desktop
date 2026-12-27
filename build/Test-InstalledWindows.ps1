@@ -192,6 +192,12 @@ $version = (Get-Item $setup).VersionInfo.ProductVersion.Trim()
 $script:motionFailures = @()
 Write-Host "Display $([Windows.Forms.Screen]::PrimaryScreen.Bounds)"
 (New-Object -ComObject Shell.Application).MinimizeAll()
+Start-Sleep -Milliseconds 800
+$bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+Write-Host "Initial center $([DesktopProbe]::At($bounds.Width / 2, $bounds.Height / 2))"
+[DesktopProbe]::ArrangeRunnerDesktop($bounds.Width,$bounds.Height)
+Start-Sleep -Milliseconds 500
+Write-Host "Prepared center $([DesktopProbe]::At($bounds.Width / 2, $bounds.Height / 2))"
 try {
     if ($env:BASELINE -eq 'clean') {
         Invoke-Maintenance $setup 'clean' $options

@@ -12,6 +12,8 @@ public static class DesktopProbe {
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Bounds bounds);
+    [DllImport("user32.dll", SetLastError=true)]
+    static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, uint flags);
     struct Bounds { public int left, top, right, bottom; }
 
     // Identify obstructions without logging window titles, contents or screenshots.
@@ -24,8 +26,30 @@ public static class DesktopProbe {
         GetWindowThreadProcessId(root, out pid);
         Bounds b;
         GetWindowRect(root, out b);
-        return String.Format("{0} PID {1}, bounds {2},{3} to {4},{5}",
-            cls, pid, b.left, b.top, b.right, b.bottom);
+        string owner = "unknown";
+        try { using (var p = System.Diagnostics.Process.GetProcessById(pid)) owner = p.ProcessName; }
+        catch (ArgumentException) { }
+        return String.Format("{0} PID {1}, bounds {2},{3} to {4},{5} ({6})",
+            cls, pid, b.left, b.top, b.right, b.bottom, owner);
+    }
+
+    // MinimizeAll leaves some runner dialogs centered. Move a pre-existing
+    // movable dialog aside, without sending input, changing focus or dismissing it.
+    public static void ArrangeRunnerDesktop(int width, int height) {
+        if (Environment.GetEnvironmentVariable("ISOLATION") != "github-hosted" ||
+            Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+            throw new InvalidOperationException("Hosted VM required");
+        var center = new Point(width / 2, height / 2);
+        var root = GetAncestor(WindowFromPoint(center), 2);
+        Bounds b;
+        const int Caption = 0x00c00000;
+        if (root == IntPtr.Zero || !GetWindowRect(root, out b) ||
+            (GetWindowLong(root, -16) & Caption) != Caption ||
+            b.right - b.left > width / 2 || b.bottom - b.top > height / 2) return;
+        const uint NoSize = 1, NoZOrder = 4, NoActivate = 16, Async = 0x4000;
+        if (!SetWindowPos(root, IntPtr.Zero, width - (b.right - b.left), 0, 0, 0,
+            NoSize | NoZOrder | NoActivate | Async))
+            throw new System.ComponentModel.Win32Exception();
     }
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
     [DllImport("user32.dll")] static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int size);
