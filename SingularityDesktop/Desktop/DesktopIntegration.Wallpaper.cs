@@ -166,7 +166,44 @@ internal static partial class DesktopIntegration
         }
     }
 
-    public static string ApplyFallback(byte[] png, Rectangle? target = null)
+    public static async Task<string> ApplyFallbackAsync(byte[] png, Rectangle? target = null)
+    {
+        var (path, previous, enabled) = WriteFallback(png, target);
+        if (!enabled)
+        {
+            // Explorer can acknowledge a new path before enabling the background
+            // on a previously solid desktop. Do not write another image while waiting.
+            await ConfirmFallbackAsync(() => IsFallbackCurrent(path, target), Task.Delay);
+        }
+
+        // Other displays or shutdown can change the journal during the wait.
+        var protectedFiles = ReadBackups()
+            .Select(x => x.Applied)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        protectedFiles.Add(previous);
+        protectedFiles.Add(path);
+        foreach (var f in Directory.GetFiles(Root, "fallback-*.png"))
+            if (!protectedFiles.Contains(f))
+                try
+                {
+                    File.Delete(f);
+                }
+                catch { }
+        return path;
+    }
+
+    internal static async Task ConfirmFallbackAsync(Func<bool> isCurrent, Func<int, Task> delay)
+    {
+        foreach (int milliseconds in new[] { 100, 200, 400, 800, 1000 })
+        {
+            await delay(milliseconds);
+            if (isCurrent())
+                return;
+        }
+        throw new IOException("Windows did not confirm the requested wallpaper.");
+    }
+
+    static (string Path, string Previous, bool Enabled) WriteFallback(byte[] png, Rectangle? target)
     {
         Directory.CreateDirectory(Root);
         var api = OpenWallpaper();
@@ -228,8 +265,7 @@ internal static partial class DesktopIntegration
                 if (!string.Equals(actual, path, StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Windows wallpaper did not match requested fallback");
                 api.GetStatus(out uint actualStatus);
-                if ((actualStatus & 1) == 0)
-                    throw new IOException("Windows wallpaper not enabled");
+                return (path, current, (actualStatus & 1) != 0);
             }
             catch
             {
@@ -245,19 +281,6 @@ internal static partial class DesktopIntegration
                 }
                 throw;
             }
-            var protectedFiles = records
-                .Select(x => x.Applied)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            protectedFiles.Add(current);
-            protectedFiles.Add(path);
-            foreach (var f in Directory.GetFiles(Root, "fallback-*.png"))
-                if (!protectedFiles.Contains(f))
-                    try
-                    {
-                        File.Delete(f);
-                    }
-                    catch { }
-            return path;
         }
         finally
         {

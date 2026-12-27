@@ -137,16 +137,20 @@ internal sealed partial class StandaloneHost
                 return;
             var bytes = Convert.FromBase64String(image[22..]);
             SavePreview(spec, bytes);
-            string path = DesktopIntegration.ApplyFallback(bytes, targetBounds);
+            string path = await DesktopIntegration.ApplyFallbackAsync(bytes, targetBounds);
+            if (disposed || parked)
+                return;
+            fallbackVerified = Environment.TickCount64;
             appliedFallback = spec;
             appliedFallbackPath = path;
-            fallbackVerified = Environment.TickCount64;
             fallbackFailures = 0;
             fallbackRetryAt = 0;
             report("Static fallback synchronized: " + spec + " | " + Path.GetFileName(path));
         }
         catch (Exception ex)
         {
+            if (disposed || parked)
+                return;
             fallbackFailures = Math.Min(6, fallbackFailures + 1);
             fallbackRetryAt =
                 Environment.TickCount64 + Math.Min(120000, 5000L * (1L << fallbackFailures));

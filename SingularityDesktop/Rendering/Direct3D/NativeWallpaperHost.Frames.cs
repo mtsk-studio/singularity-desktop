@@ -15,6 +15,8 @@ namespace SingularityDesktop;
 
 internal sealed partial class NativeWallpaperHost
 {
+    Task fallbackWrite = Task.CompletedTask;
+
     void TickFrame()
     {
         if (disposed || parked || failedOnce)
@@ -154,24 +156,14 @@ internal sealed partial class NativeWallpaperHost
             && !state.Hold
             && state.GravityStrength == 0
             && now >= fallbackAt
+            && fallbackWrite.IsCompleted
             && fallbackKey != writtenKey
             && !Detached
             && canWriteFallback()
         )
         {
             fallbackAt = now + 5000;
-            try
-            {
-                var png = ReadFrame(false);
-                EarlyWallpaper.Save(device, bounds, state, png);
-                DesktopIntegration.ApplyFallback(png, bounds);
-                writtenKey = fallbackKey;
-                report("Native static fallback synchronized.");
-            }
-            catch (Exception ex)
-            {
-                report("Native fallback deferred: " + ex.Message);
-            }
+            fallbackWrite = WriteFallbackAsync();
         }
         // Drop driver scratch allocations once after sustained static playback.
         // Keep the swap chain and the environment textures for the next frame.
@@ -189,6 +181,27 @@ internal sealed partial class NativeWallpaperHost
                     idleDevice.Trim();
                 }
             }
+        }
+    }
+
+    async Task WriteFallbackAsync()
+    {
+        var key = fallbackKey;
+        writtenKey = null;
+        try
+        {
+            var png = ReadFrame(false);
+            EarlyWallpaper.Save(device, bounds, state, png);
+            await DesktopIntegration.ApplyFallbackAsync(png, bounds);
+            if (disposed || parked)
+                return;
+            writtenKey = key;
+            report("Native static fallback synchronized.");
+        }
+        catch (Exception ex)
+        {
+            if (!disposed && !parked)
+                report("Native fallback deferred: " + ex.Message);
         }
     }
 
