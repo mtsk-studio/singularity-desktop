@@ -15,6 +15,9 @@ internal static class DesktopWallpaperLayer
         out IntPtr result
     );
 
+    static void RequestWallpaperWorker(IntPtr prog) =>
+        SendMessageTimeout(prog, 0x052c, (IntPtr)0xD, (IntPtr)1, 2, 1000, out _);
+
     // Recheck ownership even if the HWND and parent are unchanged: another wallpaper
     // can insert its own window above ours after login. Never raise above shell icons.
     internal static bool Owns(IntPtr handle, IntPtr desktopParent, Rectangle targetBounds)
@@ -64,6 +67,15 @@ internal static class DesktopWallpaperLayer
             after;
         if (raised)
         {
+            // On a fresh raised desktop, the icon view can still paint the
+            // static background over live frames until Explorer separates it
+            // into a WorkerW. Keep our window directly behind the icon view.
+            if (Native.FindWindowEx(prog, IntPtr.Zero, "WorkerW", null) == IntPtr.Zero)
+            {
+                RequestWallpaperWorker(prog);
+                if (Native.GetParent(def) != prog || Native.GetParent(list) != def)
+                    throw new InvalidOperationException("Explorer changed during wallpaper setup.");
+            }
             parent = prog;
             after = def;
         }
@@ -72,7 +84,7 @@ internal static class DesktopWallpaperLayer
             parent = Native.WallpaperHost();
             if (parent == IntPtr.Zero)
             {
-                SendMessageTimeout(prog, 0x052c, (IntPtr)0xD, (IntPtr)1, 2, 1000, out _);
+                RequestWallpaperWorker(prog);
                 parent = Native.WallpaperHost();
             }
             if (parent == IntPtr.Zero)

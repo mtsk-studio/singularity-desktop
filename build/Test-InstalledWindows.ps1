@@ -118,6 +118,12 @@ function Test-Window($initial, $next) {
     $appId = (Get-SettingsWindow).Current.ProcessId
     Start-Sleep -Seconds 6
     if (!(Get-Process -Id $appId).Responding) { throw 'Settings unresponsive' }
+    $installedLayers = [DesktopProbe]::Layers($false)
+    Write-Host "Installed desktop layers $installedLayers"
+    if ($installedLayers -like 'Raised=True *SHELLDLL_DefView *' -and
+        $installedLayers -notlike '*WorkerW visible=True*') {
+        throw 'Missing Explorer wallpaper worker on the raised desktop'
+    }
     Test-WallpaperMotion $initial
     Test-SettingsSections
     Invoke-AppButton 'Appearance'
@@ -198,14 +204,23 @@ Write-Host "Initial center $([DesktopProbe]::At($bounds.Width / 2, $bounds.Heigh
 [DesktopProbe]::ArrangeRunnerDesktop($bounds.Width,$bounds.Height)
 Start-Sleep -Milliseconds 500
 Write-Host "Prepared center $([DesktopProbe]::At($bounds.Width / 2, $bounds.Height / 2))"
+$layers = [DesktopProbe]::Layers($false)
+Write-Host "Initial desktop layers $layers"
 try {
     if ($env:BASELINE -eq 'clean') {
+        # Leave the shell untouched. The candidate must create its own layer
+        # on a fresh raised desktop and pass both visible motion checks.
         Invoke-Maintenance $setup 'clean' $options
         Confirm-Install $version
         Start-Process $exe -WorkingDirectory $dir
     } else {
         Invoke-Maintenance $old 'baseline' $options
         Confirm-Install $env:BASELINE
+        # Published builds require Explorer to have already separated the
+        # background from the icon view. Test upgrades from this working state.
+        if ($layers -like 'Raised=True *SHELLDLL_DefView *' -and $layers -notlike '*WorkerW *') {
+            Write-Host "Preparing public $env:BASELINE desktop $([DesktopProbe]::Layers($true))"
+        }
         Start-Process $exe -WorkingDirectory $dir
         $before = Test-Window 'edge' 'Top'
         Invoke-Maintenance $setup 'upgrade' $options

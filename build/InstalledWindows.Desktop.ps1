@@ -67,8 +67,12 @@ public static class DesktopProbe {
         var prog = FindWindow("Progman", null);
         if (prog == IntPtr.Zero) return "No Progman";
         bool raised = (GetWindowLong(prog, -20) & 0x00200000) != 0;
-        if (requestWorker && raised && Environment.GetEnvironmentVariable("ISOLATION") == "github-hosted" &&
-            Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true") {
+        if (requestWorker) {
+            string baseline = Environment.GetEnvironmentVariable("BASELINE");
+            if (!raised || (baseline != "1.2.0" && baseline != "1.2.1") ||
+                Environment.GetEnvironmentVariable("ISOLATION") != "github-hosted" ||
+                Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+                throw new InvalidOperationException("Only for hosted public baseline setup");
             IntPtr result;
             SendMessageTimeout(prog, 0x052c, (IntPtr)13, (IntPtr)1, 2, 1000, out result);
         }
