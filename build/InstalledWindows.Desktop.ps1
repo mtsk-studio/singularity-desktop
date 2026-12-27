@@ -7,12 +7,27 @@ using System.Runtime.InteropServices;
 
 public static class DesktopProbe {
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
+    [DllImport("user32.dll")] static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int size);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
 
     public static void DragFixture(int x, int y, int endX, int endY) {
         if (Environment.GetEnvironmentVariable("ISOLATION") != "github-hosted" || !SetCursorPos(x, y))
             throw new InvalidOperationException("No test desktop");
-        System.Threading.Thread.Sleep(250);
+        System.Threading.Thread.Sleep(350);
+        var list = WindowFromPoint(new Point(x, y));
+        var cls = new System.Text.StringBuilder(128);
+        GetClassName(list, cls, cls.Capacity);
+        if (cls.ToString() != "SysListView32")
+            throw new InvalidOperationException("Desktop item is covered by " + cls);
+        if ((GetWindowLong(list, -16) & 0x100) != 0)
+            throw new InvalidOperationException("Explorer has Auto arrange icons enabled.");
+        // Give Explorer foreground focus and select only the test fixture.
+        mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+        System.Threading.Thread.Sleep(110);
+        mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+        System.Threading.Thread.Sleep(1100);
         mouse_event(2, 0, 0, 0, UIntPtr.Zero);
         try {
             System.Threading.Thread.Sleep(160);
@@ -21,7 +36,7 @@ public static class DesktopProbe {
                     throw new InvalidOperationException("Drag interrupted");
                 System.Threading.Thread.Sleep(32);
             }
-            System.Threading.Thread.Sleep(350);
+            System.Threading.Thread.Sleep(750);
         } finally { mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
     }
 

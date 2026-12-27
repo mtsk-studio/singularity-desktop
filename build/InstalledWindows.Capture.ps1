@@ -43,6 +43,9 @@ function Test-ExplorerCapture($view) {
     $targetY = [int]($bounds.Height * $cfg.CaptureY)
     Write-Host "Dragging $name on $view from $x,$y to $targetX,$targetY"
     [DesktopProbe]::DragFixture($x, $y, $targetX, $targetY)
+    Start-Sleep -Milliseconds 800
+    $moved = $desktop.FindFirst($desc, $match)
+    if ($moved) { Write-Host "Explorer bounds after drag $($moved.Current.BoundingRectangle)" }
     Wait-ForCondition "captured $name" {
         Select-String $activity -Pattern "(Absorbing|Clearing effect circle): $name"
     }
