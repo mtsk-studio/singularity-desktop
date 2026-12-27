@@ -49,12 +49,19 @@ jobs:
             Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP/baseline.exe"
           }
       - name: Install, launch, exercise settings, upgrade and remove
+        id: lifecycle
         shell: powershell
         env:
           BASELINE: ${{ matrix.baseline }}
           ISOLATION: ${{ runner.environment }}
         run: ./build/Test-InstalledWindows.ps1
+      - name: Require complete Explorer capture without audio errors
+        shell: pwsh
+        run: |
+          $failure = "$env:RUNNER_TEMP\capture-failure.txt"
+          if (Test-Path $failure) { throw (Get-Content $failure -Raw) }
       - name: Require visible wallpaper motion
+        if: ${{ !cancelled() && steps.lifecycle.outcome == 'success' }}
         shell: pwsh
         run: |
           $failure = "$env:RUNNER_TEMP\motion-failure.txt"

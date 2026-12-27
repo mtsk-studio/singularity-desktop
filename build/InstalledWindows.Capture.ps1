@@ -41,27 +41,36 @@ function Test-ExplorerCapture($view) {
     if (!$bounds.Contains($x, $y) -or $item.Current.IsOffscreen) { throw 'Fixture off screen' }
     $targetX = [int]($bounds.Width * $cfg.CaptureX)
     $targetY = [int]($bounds.Height * $cfg.CaptureY)
+    $offset = @(Get-Content $activity).Count
+    $revision = (Get-Item $exe).VersionInfo.ProductVersion.Trim()
     Write-Host "Dragging $name on $view from $x,$y to $targetX,$targetY"
     [DesktopProbe]::DragFixture($x, $y, $targetX, $targetY)
     Start-Sleep -Milliseconds 800
     $moved = $desktop.FindFirst($desc, $match)
     if ($moved) { Write-Host "Explorer bounds after drag $($moved.Current.BoundingRectangle)" }
-    Wait-ForCondition "captured $name" {
-        Select-String $activity -Pattern "(Absorbing|Clearing effect circle): $name"
-    }
-    Wait-ForCondition "ejected $name" {
-        Select-String $activity -SimpleMatch "Ejected: $name"
-    }
+    $until = (Get-Date).AddSeconds(18)
+    do {
+        Start-Sleep -Milliseconds 400
+        $events = @(Get-Content $activity | Select-Object -Skip $offset)
+    } until ($events -match "(Ejected|Capture failed): $name" -or (Get-Date) -ge $until)
+    $events | ForEach-Object { Write-Host "During $view capture $_" }
     Wait-ForCondition 'fixture visible again and recovery journal cleared' {
         $returned = $desktop.FindFirst($desc, $match)
         $returned -and !$returned.Current.IsOffscreen -and
             !(Test-Path "$profileDir\Settings\parked-icon.json")
     }
     if ((Get-FileHash $file).Hash -ne $digest) { throw 'Fixture changed' }
-    if (Select-String $activity -Pattern 'Native icon audio:|Capture failed:') {
-        throw 'Icon or audio error recorded'
+    Write-Host "PASS $view fixture intact and visible after drag"
+    if (!($events -match "(Absorbing|Clearing effect circle): $name") -or
+        !($events -match "Icon hidden: $name") -or !($events -match "Ejected: $name") -or
+        ($events -match 'Capture failed:')) {
+        "$revision $view Explorer capture incomplete" | Add-Content "$env:RUNNER_TEMP\capture-failure.txt"
+    } else {
+        Write-Host "PASS $view Explorer capture and ejection"
     }
-    Write-Host "PASS $view Explorer capture, ejection and unchanged file hash"
+    if ($events -match 'Native icon audio:') {
+        "$revision $view audio error" | Add-Content "$env:RUNNER_TEMP\capture-failure.txt"
+    }
     Invoke-AppButton 'Gravity & Capture'
     $switch = (Get-SettingsWindow).FindFirst($desc, $filter)
     $switch.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()

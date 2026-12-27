@@ -117,7 +117,7 @@ function Test-Window($initial, $next) {
     Invoke-AppButton 'Appearance'
     Start-Sleep -Seconds 2
     Test-WallpaperMotion $next
-    if ($env:BASELINE -eq 'clean') {
+    if ($env:BASELINE -in 'clean', '1.2.1') {
         Test-ExplorerCapture $next
         Invoke-AppButton 'Appearance'
         Invoke-AppButton "$initial View"
