@@ -120,7 +120,8 @@ function Test-Window($initial, $next) {
     if ($env:BASELINE -in 'clean', '1.2.1') {
         Test-ExplorerCapture $next
         Invoke-AppButton 'Appearance'
-        Invoke-AppButton "$initial View"
+        $caption = if ($initial -eq 'edge') { 'Edge View' } else { 'Top View' }
+        Invoke-AppButton $caption
         Confirm-View $initial
         Invoke-AppButton 'Appearance'
         Test-ExplorerCapture $initial

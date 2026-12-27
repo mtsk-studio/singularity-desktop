@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 
 public static class DesktopProbe {
+    [DllImport("winmm.dll")] public static extern uint waveOutGetNumDevs();
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);

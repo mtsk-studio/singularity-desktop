@@ -43,6 +43,7 @@ function Test-ExplorerCapture($view) {
     $targetY = [int]($bounds.Height * $cfg.CaptureY)
     $offset = @(Get-Content $activity).Count
     $revision = (Get-Item $exe).VersionInfo.ProductVersion.Trim()
+    Write-Host "Windows wave output devices $([DesktopProbe]::waveOutGetNumDevs())"
     Write-Host "Dragging $name on $view from $x,$y to $targetX,$targetY"
     [DesktopProbe]::DragFixture($x, $y, $targetX, $targetY)
     Start-Sleep -Milliseconds 800
