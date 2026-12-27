@@ -79,31 +79,25 @@ internal sealed partial class NativeWallpaperHost
             scene.ShowPoster();
             poster = true;
         }
-        int token = ++generation;
+        var session = playback;
         using var factory = new IMFMediaEngineClassFactory();
         using var a = MFCreateAttributes(2);
         a.VideoOutputFormat = Format.B8G8R8A8_UNorm;
         a.DxgiManager = manager!;
-        player = factory.CreateInstance(MediaEngineCreateFlags.RealTimeMode, a, (e, p1, p2) =>
-        {
-            if (token != generation)
-                return;
-            if (e == MediaEngineEvent.CanPlay)
-                canPlay = true;
-            else if (e is MediaEngineEvent.Error or MediaEngineEvent.Abort)
-                mediaError = true;
-        });
+        player = factory.CreateInstance(
+            MediaEngineCreateFlags.RealTimeMode, a, (e, _, _) => session.Notify(e)
+        );
         player.Muted = true;
         player.Loop = true;
         stream = new MFByteStream(file);
         using var ex = player.QueryInterface<IMFMediaEngineEx>();
         ex.SetSourceFromByteStream(stream, file);
-        mediaStart = clock.Elapsed.TotalSeconds;
+        session.ResetDeadline(clock.Elapsed.TotalSeconds);
     }
 
     void StopMedia()
     {
-        ++generation;
+        playback = new();
         stallGuard?.Dispose();
         stallGuard = null;
         try
@@ -122,6 +116,6 @@ internal sealed partial class NativeWallpaperHost
         manager?.Dispose();
         manager = null;
         file = "";
-        started = canPlay = mediaError = paused = false;
+        started = paused = false;
     }
 }

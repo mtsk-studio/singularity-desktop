@@ -61,18 +61,18 @@ internal sealed partial class NativeWallpaperHost
             UpdateMedia();
             report("Native startup: live media initialization complete.");
         }
-        if (mediaError)
+        if (playback.Failed)
             throw new InvalidOperationException("Native video decode failed.");
         double time = clock.Elapsed.TotalSeconds;
         if (player != null)
         {
-            if (!started && canPlay)
+            if (!started && playback.Ready)
             {
                 player.PlaybackRate = rate;
                 player.Play().CheckError();
                 started = true;
             }
-            if (!started && time - mediaStart > 12 && (attached || ShellReady()))
+            if (!started && playback.Stalled(time) && (attached || ShellReady()))
                 throw new TimeoutException("Native video startup timed out.");
             if (started && !paused && !state.Paused)
             {
@@ -95,7 +95,7 @@ internal sealed partial class NativeWallpaperHost
                 else
                 {
                     player.Play().CheckError();
-                    lastFrame = time;
+                    playback.ResetDeadline(time);
                 }
             }
             if (
@@ -107,15 +107,15 @@ internal sealed partial class NativeWallpaperHost
             {
                 player.TransferVideoFrame(surface!, null, new RawRect(0, 0, 1440, 1440), null);
                 scene!.VideoFrameChanged();
-                DecodedFrames++;
+                if (playback.Observe(stamp, time))
+                    DecodedFrames++;
                 poster = false;
                 dirty = true;
-                lastFrame = time;
             }
             if (
                 started
                 && !paused
-                && time - Math.Max(lastFrame, mediaStart) > 12
+                && playback.Stalled(time)
                 && (attached || ShellReady())
             )
                 throw new TimeoutException("Native video stopped presenting.");

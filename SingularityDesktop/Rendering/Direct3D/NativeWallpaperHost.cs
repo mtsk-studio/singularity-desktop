@@ -42,18 +42,13 @@ internal sealed partial class NativeWallpaperHost : Form, IWallpaperRenderer
     SceneSettings state = new();
     string file = "",
         latest = "";
-    double rate,
-        frameAt,
-        lastFrame,
-        mediaStart;
+    double rate, frameAt;
     long layerAt,
         fallbackAt;
     SceneSettings? fallbackKey,
         writtenKey;
     long trimAt;
-    int generation;
-    volatile bool canPlay,
-        mediaError;
+    PlaybackSession playback = new();
     bool waitForInputDesktop,
         firstLive,
         mediaInitialized,
