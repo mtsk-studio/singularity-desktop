@@ -1,5 +1,5 @@
 const fs=require("fs"),vm=require("vm"),path=require("path");
-const src=fs.readFileSync(path.join(__dirname,"../SingularityDesktop/WebWallpaper/index-v18-devour.html"),"utf8");
+const src=fs.readFileSync(path.join(__dirname,"../SingularityDesktop/WebWallpaper/icon-effects.js"),"utf8");
 const p=src.slice(src.indexOf("const TURN=-1"),src.indexOf("function continuousCapture("));
 const top=src.slice(src.indexOf("const TOP_IN="),src.indexOf("function topCenterCapture("));
 const c=vm.createContext({});
