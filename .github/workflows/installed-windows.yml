@@ -1,0 +1,52 @@
+name: Installed Windows smoke test
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful Windows build run ID from a push to main
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  lifecycle:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        baseline: [clean, '1.2.0', '1.2.1']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Fetch a successful main build and pinned public installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ inputs.build_run }}
+          BASELINE: ${{ matrix.baseline }}
+        run: |
+          if ($env:BUILD_RUN -notmatch '^[0-9]+$') { throw 'Expected a numeric run ID' }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN" | ConvertFrom-Json
+          if ($run.conclusion -ne 'success' -or $run.event -ne 'push' -or
+              $run.head_branch -ne 'main' -or $run.path -ne '.github/workflows/build.yml' -or
+              $run.head_repository.full_name -ne $env:GITHUB_REPOSITORY) { throw 'Untrusted build' }
+          "Testing commit $($run.head_sha)"
+          "BUILD_SHA=$($run.head_sha)" >> $env:GITHUB_ENV
+          gh run download $env:BUILD_RUN -n singularity-windows-x64 -D "$env:RUNNER_TEMP/candidate"
+          if ($LASTEXITCODE) { throw 'Missing candidate' }
+          if ($env:BASELINE -ne 'clean') {
+            $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:BASELINE/Singularity-Setup.exe"
+            Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP/baseline.exe"
+          }
+      - name: Install, launch, exercise settings, upgrade and remove
+        shell: powershell
+        env:
+          BASELINE: ${{ matrix.baseline }}
+          ISOLATION: ${{ runner.environment }}
+        run: ./build/Test-InstalledWindows.ps1
