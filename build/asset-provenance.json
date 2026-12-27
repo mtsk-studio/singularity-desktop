@@ -173,113 +173,113 @@
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-125.wav",
                        "sha256":  "40C8C7FA6DB8E82ED88BE18642D6457464144D4F29DF16BFEC18E8DF0C36A73E",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); DavidDumaisAudio (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 2 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Large Realistic Explosion 08 (Pixabay 190269, source MP3 SHA256 recorded in credits) in rebirth.wav. 125% variant: PCM at 3-5 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-150.wav",
                        "sha256":  "3661BC252F9287B3BCC36C398F5D0E4C371409B6DD2DD6446BDB57D18D4E24C3",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); DavidDumaisAudio (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 2 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Large Realistic Explosion 08 (Pixabay 190269, source MP3 SHA256 recorded in credits) in rebirth.wav. 150% variant: PCM at 3-5 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-175.wav",
                        "sha256":  "788C7F8BE318F66751F78EC3441A8E18610E46C14A6A90CE648511548FD6C151",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); DavidDumaisAudio (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 2 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Large Realistic Explosion 08 (Pixabay 190269, source MP3 SHA256 recorded in credits) in rebirth.wav. 175% variant: PCM at 3-5 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-200.wav",
                        "sha256":  "2C1CA36BA82EDF0E271FFCCACE8F8FD4BDA37044EEA1628135275420A87A15A9",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); DavidDumaisAudio (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 2 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Large Realistic Explosion 08 (Pixabay 190269, source MP3 SHA256 recorded in credits) in rebirth.wav. 200% variant: PCM at 3-5 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-50.wav",
                        "sha256":  "E39AEEBF1F1A8B39533C1D5C2A05515D474AC60A73DE473EFA17151B3069E9D1",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); DavidDumaisAudio (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 2 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Large Realistic Explosion 08 (Pixabay 190269, source MP3 SHA256 recorded in credits) in rebirth.wav. 50% variant: PCM at 3-5 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-75.wav",
                        "sha256":  "0C15B7DC90AD1262BF8BA59BB140EA9049808B5DEB0CF881B77BC33F2509748A",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); DavidDumaisAudio (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 2 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Large Realistic Explosion 08 (Pixabay 190269, source MP3 SHA256 recorded in credits) in rebirth.wav. 75% variant: PCM at 3-5 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-125.wav",
                        "sha256":  "9EB6D150B24467368BCE45774CFB029FEB3FAB823C1E186A037E5929A9FF4E91",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); SoundReality (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 1 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Explosion FX (Pixabay 343683) in rebirth-fx.wav. 125% variant: PCM at 0-8.2 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-150.wav",
                        "sha256":  "38FC1F1535EC99E8885A90B209D1EBFB7FC5092DFDB4BB2B3CB13D3898B43240",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); SoundReality (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 1 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Explosion FX (Pixabay 343683) in rebirth-fx.wav. 150% variant: PCM at 0-8.2 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-175.wav",
                        "sha256":  "04AD5645C01E0B575447CBB70EE178A4102D40B77D1F6A671293DDE7E99B71E0",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); SoundReality (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 1 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Explosion FX (Pixabay 343683) in rebirth-fx.wav. 175% variant: PCM at 0-8.2 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-200.wav",
                        "sha256":  "587A9C5C61CD21A773BB05EB83E68DCAFB777623118FCA07EB479B4FA186ED19",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); SoundReality (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 1 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Explosion FX (Pixabay 343683) in rebirth-fx.wav. 200% variant: PCM at 0-8.2 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-50.wav",
                        "sha256":  "FD24F3FB1768A2EED05C8E11C501059323666940C9B5C6D42E31CC1BF966F6D6",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); SoundReality (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 1 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Explosion FX (Pixabay 343683) in rebirth-fx.wav. 50% variant: PCM at 0-8.2 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx-75.wav",
                        "sha256":  "414A1DC123E0F3D78B721ADFB450CC261B02D6FA576E8FBB30DB01BACD8C8282",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); SoundReality (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 1 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Explosion FX (Pixabay 343683) in rebirth-fx.wav. 75% variant: PCM at 0-8.2 s matches master. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth-fx.wav",
                        "sha256":  "8FB8CB4C2CBE5F7DBC9268E229AF66A5E1AD63D3BDDEFD50AD8CEE9114D780BB",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); SoundReality (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 1 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Explosion FX (Pixabay 343683) in rebirth-fx.wav. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/rebirth.wav",
                        "sha256":  "98C2FA5DD1427C8FF5C7F880390D43DE5CF56E490E875D9D9A9F0B3A36B77984",
                        "status":  "review-required",
-                       "rightsHolder":  "Project creator; SoundReality or DavidDumaisAudio; historical mix: sandyrb and SamsterBirdies",
-                       "license":  "Pixabay Content License (composite-use restriction); CC BY 4.0 / CC0 legacy credits",
-                       "evidence":  "2026-11-30: both Pixabay source pages and license terms verified; composite score and tempo variants only; historical CC BY 4.0 and CC0 sources verified. Raw originals excluded. Separate terms retained. Composite redistribution remains subject to Pixabay terms; no blanket MIT grant."
+                       "rightsHolder":  "Project creator (original score); DavidDumaisAudio (credited cue); possible historical components by sandyrb and SamsterBirdies",
+                       "license":  "MIT (original portions only); Pixabay Content License (composite use, no standalone redistribution); sandyrb CC BY 4.0; SamsterBirdies CC0 1.0",
+                       "evidence":  "SingularityDesktop/WebWallpaper/audio/CREDITS.txt lines 2 and 3; THIRD-PARTY-NOTICES.md Audio and 2026-11-30 review. Large Realistic Explosion 08 (Pixabay 190269, source MP3 SHA256 recorded in credits) in rebirth.wav. Possible residual Freesound 35643 and 592000 in surrounding mix. Source credits do not establish uploader title."
                    },
                    {
                        "path":  "SingularityDesktop/WebWallpaper/audio/void.wav",
