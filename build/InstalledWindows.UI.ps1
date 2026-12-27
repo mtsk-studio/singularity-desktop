@@ -27,6 +27,22 @@ function Test-WallpaperMotion($view) {
     $colors = ($before | Sort-Object -Unique).Count
     Write-Host "No visible motion for $view, $colors colors and $changed changed samples"
     $script:motionFailures += $view
+    # A completed DXGI Present call is useful diagnostic evidence but does not
+    # establish that the moving surface was visible on the composed desktop.
+    $appId = (Get-SettingsWindow).Current.ProcessId
+    $trace = "Singularity-$([Guid]::NewGuid().ToString('N'))"
+    $etl = "$env:RUNNER_TEMP\$trace.etl"
+    try {
+        logman start $trace -o $etl -p Microsoft-Windows-DXGI -ets | Out-Null
+        if ($LASTEXITCODE) { throw 'DXGI tracing unavailable' }
+        try { Start-Sleep -Seconds 4 }
+        finally { logman stop $trace -ets | Out-Null }
+        $events = @(Get-WinEvent -Path $etl -Oldest | Where-Object {
+            $_.ProcessId -eq $appId -and $_.ProviderName -eq 'Microsoft-Windows-DXGI' -and
+            $_.Id -in 43,179
+        })
+        Write-Host "DXGI Present stop events for $view in four seconds, PID $appId, count $($events.Count)"
+    } catch { Write-Warning $_.Exception.Message }
 }
 
 function Test-SettingsSections {
@@ -64,7 +80,14 @@ function Invoke-RemovalChoice($process, $choice) {
         $children = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id)"
         $owned += @($children | ForEach-Object ProcessId)
         foreach ($window in $root.FindAll([Windows.Automation.TreeScope]::Children, $all)) {
-            if ($window.Current.ProcessId -notin $owned -or $window.Current.Name -notlike '*Singularity*') {
+            if ($choice -eq 'Backup') {
+                # The cleanup helper owns this separate notification. Its title is empty.
+                $owner = Get-Process -Id $window.Current.ProcessId -ErrorAction SilentlyContinue
+                if (!$owner -or $owner.Path -ne $exe) { continue }
+                $text = $window.FindAll([Windows.Automation.TreeScope]::Descendants, $all) |
+                    ForEach-Object { $_.Current.Name }
+                if (!($text -like 'Developer rollback backups were retained in *')) { continue }
+            } elseif ($window.Current.ProcessId -notin $owned -or $window.Current.Name -notlike '*Singularity*') {
                 continue
             }
             $items = $window.FindAll([Windows.Automation.TreeScope]::Descendants, $buttons)
@@ -72,7 +95,11 @@ function Invoke-RemovalChoice($process, $choice) {
             $seen = $names
             if ($choice -eq 'Yes' -and 'Cancel' -in $names) { continue }
             if ($choice -eq 'Purge' -and 'Cancel' -notin $names) { continue }
-            $caption = if ($choice -eq 'Purge') { 'Yes' } else { $choice }
+            $caption = switch ($choice) {
+                'Purge' { 'Yes' }
+                'Backup' { 'OK' }
+                default { $choice }
+            }
             foreach ($item in $items) {
                 if ($item.Current.Name.Replace('&','') -eq $caption -and $item.Current.IsEnabled) {
                     $item.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -101,6 +128,7 @@ function Test-UninstallPrompts {
     $purge = Start-Process "$dir\unins000.exe" -PassThru
     Invoke-RemovalChoice $purge 'Yes'
     Invoke-RemovalChoice $purge 'Purge'
+    Invoke-RemovalChoice $purge 'Backup'
     Invoke-RemovalChoice $purge 'OK'
     if (!$purge.WaitForExit(20000) -or $purge.ExitCode -ne 0 -or (Test-Path $settings) -or
         (Test-Path $activity)) { throw 'Confirmed uninstall did not clear settings and logs' }

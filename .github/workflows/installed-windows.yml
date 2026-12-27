@@ -50,3 +50,8 @@ jobs:
           BASELINE: ${{ matrix.baseline }}
           ISOLATION: ${{ runner.environment }}
         run: ./build/Test-InstalledWindows.ps1
+      - name: Require visible wallpaper motion
+        shell: pwsh
+        run: |
+          $failure = "$env:RUNNER_TEMP\motion-failure.txt"
+          if (Test-Path $failure) { throw (Get-Content $failure -Raw) }

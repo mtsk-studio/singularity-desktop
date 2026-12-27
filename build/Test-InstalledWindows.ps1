@@ -223,7 +223,10 @@ try {
         Invoke-Maintenance "$dir\unins000.exe" 'remove'
     }
     Confirm-Removed
-    if ($script:motionFailures.Count) { throw "No motion detected in $script:motionFailures" }
+    Write-Host 'PASS installation and removal lifecycle'
+    if ($script:motionFailures.Count) {
+        "No motion detected in $script:motionFailures" | Set-Content "$env:RUNNER_TEMP\motion-failure.txt"
+    }
 } finally {
     if (Test-Path $activity) { Get-Content $activity -Tail 45 }
 }
