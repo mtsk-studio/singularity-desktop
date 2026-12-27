@@ -95,7 +95,19 @@ jobs:
             npm publish --access public --ignore-scripts --tag latest
           fi
           mkdir verified
-          npm pack "$spec" --ignore-scripts --prefer-online --pack-destination=verified
+          # Publication can succeed before the registry serves the new version.
+          # Retry only the read, never a publish or a content mismatch.
+          for delay in 5 10 20 40 60 60 60 0; do
+            if npm pack "$spec" --ignore-scripts --prefer-online --pack-destination=verified 2>pack.log; then
+              break
+            fi
+            cat pack.log >&2
+            if [[ "$delay" == 0 ]] || ! grep -Eq 'code (ETARGET|E404)([[:space:]]|$)' pack.log; then
+              exit 1
+            fi
+            echo "Waiting ${delay}s for $spec to appear at $1"
+            sleep "$delay"
+          done
           tar -xzf verified/*.tgz -C verified
           # Earlier npm versions were packed on Windows. Ignore CRLF differences.
           for file in install.cjs README.md LICENSE; do
