@@ -9,6 +9,24 @@ public static class DesktopProbe {
     [DllImport("winmm.dll")] public static extern uint waveOutGetNumDevs();
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Bounds bounds);
+    struct Bounds { public int left, top, right, bottom; }
+
+    // Identify obstructions without logging window titles, contents or screenshots.
+    public static string At(int x, int y) {
+        var window = WindowFromPoint(new Point(x, y));
+        var cls = new System.Text.StringBuilder(128);
+        GetClassName(window, cls, cls.Capacity);
+        var root = GetAncestor(window, 2);
+        int pid;
+        GetWindowThreadProcessId(root, out pid);
+        Bounds b;
+        GetWindowRect(root, out b);
+        return String.Format("{0} PID {1}, bounds {2},{3} to {4},{5}",
+            cls, pid, b.left, b.top, b.right, b.bottom);
+    }
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
     [DllImport("user32.dll")] static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int size);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);

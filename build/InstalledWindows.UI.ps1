@@ -1,12 +1,21 @@
 # Helpers for Test-InstalledWindows.ps1. Only the hosted VM test calls these.
-function Get-WallpaperSample {
+function Get-WallpaperSample([Drawing.Bitmap]$frame = $null) {
     # Include the bright disc outside the dark central region. Exclude the sidebar and taskbar.
     # Keep only the pixel values in memory, never upload images of a desktop.
     $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $left = [int]($bounds.Width * .12)
     $top = [int]($bounds.Height * .15)
     $width = [Math]::Min([int]($bounds.Width * .76), $bounds.Width - $left - 340)
-    [DesktopProbe]::Sample($left, $top, $width, [int]($bounds.Height * .7))
+    $height = [int]($bounds.Height * .7)
+    if (!$frame) {
+        [DesktopProbe]::Sample($left, $top, $width, $height)
+    } elseif ($frame.Width -eq $bounds.Width -and $frame.Height -eq $bounds.Height) {
+        for ($y = $top; $y -lt $top + $height; $y += 8) {
+            for ($x = $left; $x -lt $left + $width; $x += 8) {
+                $frame.GetPixel($x, $y).ToArgb()
+            }
+        }
+    }
 }
 
 function Test-WallpaperMotion($view) {
@@ -34,6 +43,21 @@ function Test-WallpaperMotion($view) {
     $colors = ($before | Sort-Object -Unique).Count
     Write-Host "No visible motion for $view, $colors colors and $changed changed samples"
     $script:motionFailures += $view
+    $x = [int]($screen.Bounds.Width / 2)
+    $y = [int]($screen.Bounds.Height / 2)
+    Write-Host "Center window $([DesktopProbe]::At($x,$y))"
+    $lit | Group-Object | Sort-Object Count -Descending | Select-Object -First 3 |
+        ForEach-Object { Write-Host ('Dominant visible RGB {0:X6}, count {1}' -f ([int]$_.Name -band 0xFFFFFF),$_.Count) }
+    $background = [DesktopProbe]::Background('')
+    if ($background.StartsWith("image $profileDir\DesktopIntegration\fallback-")) {
+        $frame = [Drawing.Bitmap]::FromFile($background.Substring(6))
+        try {
+            $sample = @(Get-WallpaperSample $frame)
+            $litPixels = @($sample | Where-Object { $_ -band 0xFFFFFF }).Count
+            $brightPixels = @($sample | Where-Object { $_ -band 0x808080 }).Count
+            Write-Host "Renderer fallback nonblack $litPixels, bright $brightPixels of $($sample.Count)"
+        } finally { $frame.Dispose() }
+    }
     # A completed DXGI Present call is useful diagnostic evidence but does not
     # establish that the moving surface was visible on the composed desktop.
     $appId = (Get-SettingsWindow).Current.ProcessId
