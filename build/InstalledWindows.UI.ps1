@@ -6,20 +6,11 @@ function Get-WallpaperSample {
     $left = [int]($bounds.Width * .12)
     $top = [int]($bounds.Height * .15)
     $width = [Math]::Min([int]($bounds.Width * .76), $bounds.Width - $left - 340)
-    $bitmap = New-Object Drawing.Bitmap($width, [int]($bounds.Height * .7))
-    $graphics = [Drawing.Graphics]::FromImage($bitmap)
-    try {
-        $graphics.CopyFromScreen($left, $top, 0, 0, $bitmap.Size)
-        for ($y = 0; $y -lt $bitmap.Height; $y += 8) {
-            for ($x = 0; $x -lt $bitmap.Width; $x += 8) { $bitmap.GetPixel($x, $y).ToArgb() }
-        }
-    } finally {
-        $graphics.Dispose()
-        $bitmap.Dispose()
-    }
+    [DesktopProbe]::Sample($left, $top, $width, [int]($bounds.Height * .7))
 }
 
 function Test-WallpaperMotion($view) {
+    Write-Host "Current desktop $([DesktopProbe]::Background(''))"
     $before = @(Get-WallpaperSample)
     for ($attempt = 0; $attempt -lt 6; $attempt++) {
         Start-Sleep -Milliseconds 850

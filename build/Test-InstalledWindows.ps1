@@ -36,7 +36,8 @@ Write-Host "Windows $([Environment]::OSVersion.Version) session $((Get-Process -
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 . "$PSScriptRoot\InstalledWindows.UI.ps1"
-$originalWallpaper = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper
+. "$PSScriptRoot\InstalledWindows.Desktop.ps1"
+$originalWallpaper = Initialize-TestBackground
 $fixture = "$profileDir\keep.txt"
 
 function Wait-ForCondition($description, [scriptblock]$condition) {
@@ -151,10 +152,11 @@ function Confirm-Removed {
         if (Test-Path "$profileDir\$journal") { throw "Pending recovery $journal" }
     }
     if ((Get-Content $fixture -Raw).Trim() -ne 'fixture') { throw 'Unrelated file changed' }
-    if ((Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -ne $originalWallpaper) {
-        throw 'Original wallpaper path was not restored'
+    $actual = [DesktopProbe]::Background('')
+    if ($actual -ne $originalWallpaper) {
+        throw "Original desktop $originalWallpaper was not restored, got $actual"
     }
-    Write-Host 'PASS original wallpaper registry value restored'
+    Write-Host "PASS original desktop restored, $actual"
     Write-Host 'PASS no pending recovery files, unrelated file intact'
 }
 

@@ -1,0 +1,94 @@
+# Read the effective single-monitor wallpaper, including solid color mode.
+# Capture layered windows as well as the static fallback behind the renderer.
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+
+public static class DesktopProbe {
+    [ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IDesktopWallpaper {
+        void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string path);
+        void GetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] out string path);
+        void GetMonitorDevicePathAt(uint index, [MarshalAs(UnmanagedType.LPWStr)] out string id);
+        void GetMonitorDevicePathCount(out uint n);
+        void GetMonitorRECT();
+        void SetBackgroundColor(uint color);
+        void GetBackgroundColor(out uint color);
+        void SetPosition();
+        void GetPosition();
+        void SetSlideshow();
+        void GetSlideshow();
+        void SetSlideshowOptions();
+        void GetSlideshowOptions();
+        void AdvanceSlideshow();
+        void GetStatus(out uint status);
+        void Enable([MarshalAs(UnmanagedType.Bool)] bool enabled);
+    }
+
+    public static string Background(string fixture) {
+        var type = Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD"));
+        var api = (IDesktopWallpaper)Activator.CreateInstance(type);
+        try {
+            string monitor, path;
+            uint color, status;
+            api.GetMonitorDevicePathAt(0, out monitor);
+            if (!String.IsNullOrEmpty(fixture)) {
+                api.SetWallpaper(monitor, fixture);
+                api.Enable(true);
+            }
+            api.GetWallpaper(monitor, out path);
+            api.GetBackgroundColor(out color);
+            api.GetStatus(out status);
+            return (status & 1) == 0 || String.IsNullOrEmpty(path) ? "solid " + color : "image " + path;
+        } finally { Marshal.ReleaseComObject(api); }
+    }
+
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+    [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr dest, int x, int y, int w, int h,
+        IntPtr src, int left, int top, int operation);
+
+    public static int[] Sample(int left, int top, int width, int height) {
+        using (var b = new Bitmap(width, height)) {
+            using (var g = Graphics.FromImage(b)) {
+                var screen = GetDC(IntPtr.Zero);
+                var dest = g.GetHdc();
+                try {
+                    // SRCCOPY | CAPTUREBLT
+                    if (!BitBlt(dest, 0, 0, width, height, screen, left, top, 0x40CC0020))
+                        throw new InvalidOperationException("Unable to sample the runner desktop.");
+                } finally {
+                    g.ReleaseHdc(dest);
+                    ReleaseDC(IntPtr.Zero, screen);
+                }
+            }
+            var result = new int[((width + 7) / 8) * ((height + 7) / 8)];
+            int i = 0;
+            for (int y = 0; y < height; y += 8)
+                for (int x = 0; x < width; x += 8) result[i++] = b.GetPixel(x, y).ToArgb();
+            return result;
+        }
+    }
+}
+'@
+
+function Initialize-TestBackground {
+    if ($env:BASELINE -eq 'clean') {
+        $path = "$env:RUNNER_TEMP\original-wallpaper.bmp"
+        $bitmap = New-Object Drawing.Bitmap(1024, 768)
+        $graphics = [Drawing.Graphics]::FromImage($bitmap)
+        try {
+            $graphics.Clear([Drawing.Color]::DarkSlateBlue)
+            $graphics.FillEllipse([Drawing.Brushes]::Gold, 100, 100, 300, 300)
+            $bitmap.Save($path, [Drawing.Imaging.ImageFormat]::Bmp)
+        } finally {
+            $graphics.Dispose()
+            $bitmap.Dispose()
+        }
+        if ([DesktopProbe]::Background($path) -ne "image $path") { throw 'Cannot set test wallpaper' }
+    }
+    $initial = [DesktopProbe]::Background('')
+    Write-Host "Initial desktop $initial"
+    return $initial
+}
