@@ -37,6 +37,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 . "$PSScriptRoot\InstalledWindows.UI.ps1"
 . "$PSScriptRoot\InstalledWindows.Capture.ps1"
+. "$PSScriptRoot\InstalledWindows.Grid.ps1"
 . "$PSScriptRoot\InstalledWindows.Desktop.ps1"
 $originalWallpaper = Initialize-TestBackground
 $fixture = "$profileDir\keep.txt"
@@ -125,6 +126,7 @@ function Test-Window($initial, $next) {
         Confirm-View $initial
         Invoke-AppButton 'Appearance'
         Test-ExplorerCapture $initial
+        if ($env:BASELINE -eq 'clean') { Test-GridCapture $initial }
         Invoke-AppButton 'Appearance'
         Invoke-AppButton "$next View"
         Confirm-View $next
