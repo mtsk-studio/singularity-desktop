@@ -899,10 +899,7 @@ sealed partial class MainForm : Form
                     topStarSpeedBar.Value = cfg.TopStarSpeed;
                     edgeStarSpeedBar.Value = cfg.EdgeStarSpeed;
                     effectColor.SelectedIndex = cfg.WhiteEffect ? 0 : 1;
-                    soundCheck.Checked = cfg.SoundEnabled;
-                    soundVolume.Value = cfg.SoundVolume;
-                    iconSoundCheck.Checked = cfg.IconSoundEnabled;
-                    iconSoundVolume.Value = cfg.IconSoundVolume;
+                    sound.RefreshVolumes();
                     UpdateVibration();
                     RefreshRadius();
                     UpdateViewControls();
