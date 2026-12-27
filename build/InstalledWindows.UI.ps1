@@ -11,7 +11,14 @@ function Get-WallpaperSample {
 
 function Test-WallpaperMotion($view) {
     Write-Host "Current desktop $([DesktopProbe]::Background(''))"
+    $screen = [Windows.Forms.Screen]::PrimaryScreen
+    Write-Host "Desktop depth $($screen.BitsPerPixel) bpp, settings bounds $((Get-SettingsWindow).Current.BoundingRectangle)"
+    Get-Content $activity | Where-Object { $_ -match 'attached:|video |renderer|fallback|paused|playback' } |
+        Select-Object -Last 8 | ForEach-Object { Write-Host "Renderer $view $_" }
     $before = @(Get-WallpaperSample)
+    $lit = @($before | Where-Object { ($_ -band 0xFFFFFF) -ne 0 })
+    $bright = @($before | Where-Object { ($_ -band 0x808080) -ne 0 })
+    Write-Host "Visible $view nonblack $($lit.Count), bright $($bright.Count) of $($before.Count)"
     for ($attempt = 0; $attempt -lt 6; $attempt++) {
         Start-Sleep -Milliseconds 850
         $after = @(Get-WallpaperSample)
