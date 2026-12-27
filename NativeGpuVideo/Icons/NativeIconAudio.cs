@@ -78,6 +78,8 @@ internal sealed class NativeIconAudio : IDisposable
     bool enabled = true;
     double volume = .65;
     bool reset;
+    long completedBuffers;
+    internal long CompletedBuffers => Interlocked.Read(ref completedBuffers);
 
     internal NativeIconAudio(string assets, Action<string>? log)
     {
@@ -201,6 +203,22 @@ internal sealed class NativeIconAudio : IDisposable
 
     void Run()
     {
+        // After a device failure, only a new sound should reopen the output.
+        // Never replay stale effects or continuously retry an absent device.
+        while (!closing)
+        {
+            wake.WaitOne();
+            lock (gate)
+            {
+                if (closing || voices.Count == 0)
+                    continue;
+            }
+            RunDevice();
+        }
+    }
+
+    void RunDevice()
+    {
         IntPtr device = IntPtr.Zero;
         var headers = new IntPtr[Buffers];
         var samples = new IntPtr[Buffers];
@@ -218,8 +236,9 @@ internal sealed class NativeIconAudio : IDisposable
                 Align = 4,
                 Bits = 16,
             };
-            if (waveOutOpen(out device, 0xffffffff, ref f, IntPtr.Zero, IntPtr.Zero, 0) != 0)
-                throw new IOException("waveOutOpen");
+            uint result = waveOutOpen(out device, 0xffffffff, ref f, IntPtr.Zero, IntPtr.Zero, 0);
+            if (result != 0)
+                throw new IOException($"waveOutOpen failed with WinMM code {result}.");
             for (int i = 0; i < Buffers; i++)
             {
                 samples[i] = Marshal.AllocHGlobal(Frames * 4);
@@ -255,6 +274,8 @@ internal sealed class NativeIconAudio : IDisposable
                             && (Marshal.PtrToStructure<Header>(headers[i]).Flags & 1) == 0
                         )
                             continue;
+                        if (queued[i])
+                            Interlocked.Increment(ref completedBuffers);
                         queued[i] = false;
                         if (voices.Count == 0)
                             continue;
@@ -308,6 +329,8 @@ internal sealed class NativeIconAudio : IDisposable
         }
         catch (Exception ex)
         {
+            lock (gate)
+                voices.Clear();
             log?.Invoke("Native icon audio: " + ex.Message);
         }
         finally
@@ -331,6 +354,8 @@ internal sealed class NativeIconAudio : IDisposable
 
     public void Dispose()
     {
+        if (closing)
+            return;
         closing = true;
         wake.Set();
         if (worker.Join(1500))
