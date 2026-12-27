@@ -105,24 +105,6 @@ sealed partial class MainForm : Form
     readonly List<CaptureJob> captures = [];
     readonly CaptureLoopGuard captureLoops = new();
 
-    static bool IsParked(string path, Point p) =>
-        Native.Items().Any(i => Slots.Same(i.Path, path) && i.Position == p);
-
-    internal static bool IsParkingPosition(Point p) =>
-        p.X <= -4000 && p.Y <= -4000 && !SystemInformation.VirtualScreen.Contains(p);
-
-    static Point ParkingPoint(int slot)
-    {
-        var area = SystemInformation.VirtualScreen;
-        return new(
-            Math.Min(-5000, area.Left - 5000) - slot * 128,
-            Math.Min(-5000, area.Top - 5000)
-        );
-    }
-
-    static bool IsParked(string path) =>
-        Native.Items().Any(i => Slots.Same(i.Path, path) && IsParkingPosition(i.Position));
-
     bool rebindingDefaults;
     readonly bool auditMode,
         startupMode;

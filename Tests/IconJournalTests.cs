@@ -3,6 +3,30 @@ namespace SingularityDesktop.Tests;
 public class IconJournalTests
 {
     [Fact]
+    public void PersistsEachSuccessAndRetainsMissingAndFailedRestores()
+    {
+        List<ParkRecord> records = [
+            new("missing", 1, 2), new("ready", 3, 4),
+            new("failed", 5, 6), new("last", 7, 8)
+        ];
+        var snapshots = new List<string[]>();
+        var pending = IconRecovery.RecoverRecords(
+            records,
+            r => r.Path switch
+            {
+                "missing" => false,
+                "failed" => throw new IOException(),
+                _ => true
+            },
+            remaining => snapshots.Add(remaining.Select(r => r.Path).ToArray())
+        );
+        Assert.Equal(new[] { "missing", "failed" }, pending);
+        Assert.Equal(2, snapshots.Count);
+        Assert.Equal(new[] { "missing", "failed", "last" }, snapshots[0]);
+        Assert.Equal(pending, snapshots[1]);
+    }
+
+    [Fact]
     public void ReadsLegacyRecordAndDurablyReplacesPendingIcons()
     {
         var root = Directory.CreateTempSubdirectory("SingularityJournal-");

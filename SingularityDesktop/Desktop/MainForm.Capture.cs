@@ -61,7 +61,7 @@ sealed partial class MainForm
                 Report("Repeat capture: selecting a different safe random slot for " + i.Name);
             }
             int slot = 0;
-            while (captures.Any(c => c.Parking == ParkingPoint(slot)))
+            while (captures.Any(c => c.Parking == IconRecovery.ParkingPoint(slot)))
                 slot++;
             var identity = mode == CaptureMode.Recycle ? FileIdentity.Read(i.Path) : null;
             if (mode == CaptureMode.Recycle && identity == null)
@@ -79,7 +79,7 @@ sealed partial class MainForm
                 IconOffset = new Point(i.Center.X - i.Position.X, i.Center.Y - i.Position.Y),
                 Desired = desired,
                 Target = target,
-                Parking = ParkingPoint(slot),
+                Parking = IconRecovery.ParkingPoint(slot),
                 Action = mode,
                 Footprint = footprint,
                 ChainCount = chain,
@@ -401,7 +401,7 @@ sealed partial class MainForm
                         continue;
                     try
                     {
-                        if (!RestoreIcon(c.Path, c.Original))
+                        if (!IconRecovery.RestoreIcon(c.Path, c.Original))
                             throw new InvalidOperationException("Recovery pending.");
                         captures.Remove(c);
                         PersistCaptures();
@@ -429,14 +429,14 @@ sealed partial class MainForm
                         );
                     }
                     c.AwaitDragEnd = false;
-                    if (!Native.Position(c.Path, c.Parking) || !IsParked(c.Path, c.Parking))
+                    if (!Native.Position(c.Path, c.Parking) || !IconRecovery.IsParked(c.Path, c.Parking))
                         throw new InvalidOperationException("Explorer could not hide icon.");
                     c.Parked = true;
                     Report("Icon hidden: " + c.Name);
                 }
-                if (c.Parked && released && !IsParked(c.Path, c.Parking))
+                if (c.Parked && released && !IconRecovery.IsParked(c.Path, c.Parking))
                 {
-                    if (!Native.Position(c.Path, c.Parking) || !IsParked(c.Path, c.Parking))
+                    if (!Native.Position(c.Path, c.Parking) || !IconRecovery.IsParked(c.Path, c.Parking))
                         throw new InvalidOperationException("Could not maintain hidden icon.");
                 }
                 if (
@@ -508,7 +508,7 @@ sealed partial class MainForm
                 {
                     if (
                         !Native.Items().Any(i => Slots.Same(i.Path, c.Path))
-                        || !RestoreIcon(c.Path, c.Original)
+                        || !IconRecovery.RestoreIcon(c.Path, c.Original)
                     )
                         throw new Exception("Restore failed.");
                     captures.Remove(c);

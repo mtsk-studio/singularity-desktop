@@ -205,7 +205,7 @@ internal static class Removal
                 throw new IOException("Linked recovery journal retained: " + file);
         DevourMuteLease.RestoreStale();
         RecycleVisibilityLease.RestoreStale();
-        MainForm.Recover();
+        IconRecovery.Recover();
         DesktopIntegration.SetRecycle(false);
         DesktopIntegration.RestoreFallback();
         foreach (var relative in RecoveryFiles)

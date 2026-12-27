@@ -175,7 +175,7 @@ sealed partial class MainForm : Form
                     return;
                 try
                 {
-                    Recover();
+                    IconRecovery.Recover();
                     RecycleVisibilityLease.RestoreStale();
                 }
                 catch (Exception ex)

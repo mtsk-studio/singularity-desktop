@@ -20,7 +20,7 @@ static class Slots
     ) =>
         items.All(i =>
             Same(i.Path, path)
-            || MainForm.IsParkingPosition(i.Position)
+            || IconRecovery.IsParkingPosition(i.Position)
             || Math.Abs(i.Position.X - p.X) >= spacing.X - 5
             || Math.Abs(i.Position.Y - p.Y) >= spacing.Y - 5
         );

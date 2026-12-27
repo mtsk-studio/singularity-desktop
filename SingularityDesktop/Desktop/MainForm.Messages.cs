@@ -122,7 +122,7 @@ sealed partial class MainForm
                                 uninstall ? "Devour ended for removal." : "Devour ended for update."
                             );
                         AbortCapture();
-                        Recover();
+                        IconRecovery.Recover();
                         // Explorer may finish repainting the original Recycle Bin after
                         // its visibility guard has restored the registry preference.
                         await RetryRecycleRecoveryAsync(
