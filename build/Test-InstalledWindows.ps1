@@ -195,6 +195,10 @@ function Confirm-Removed {
 
 $options = '/CURRENTUSER /SP-'
 $version = (Get-Item $setup).VersionInfo.ProductVersion.Trim()
+$project = [xml](Get-Content "$PSScriptRoot\..\SingularityDesktop\SingularityDesktop.csproj" -Raw)
+if ($version -ne $project.Project.PropertyGroup.Version) {
+    throw "The installer version $version does not match the checked-out project"
+}
 $script:motionFailures = @()
 Write-Host "Display $([Windows.Forms.Screen]::PrimaryScreen.Bounds)"
 (New-Object -ComObject Shell.Application).MinimizeAll()
@@ -242,7 +246,7 @@ try {
         $after = Test-Window 'top' 'Edge'
         $expected = 'edge'
     }
-    if ($env:BASELINE -eq '1.2.0') {
+    if ($env:BASELINE -in '1.2.0','1.2.1') {
         Invoke-Maintenance $old 'downgrade' $options
         Confirm-Install $version
         if (!(Get-Process -Id $after).Responding) { throw 'Downgrade disrupted app' }
