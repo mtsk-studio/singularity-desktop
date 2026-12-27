@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.2.2 (unreleased)
+## [1.2.2](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.2) — 2026-12-27
+
+The Windows installer is **unsigned**. See the [test results and one-time release exception](docs/VALIDATION.md#version-122).
 
 ### Fixed
 

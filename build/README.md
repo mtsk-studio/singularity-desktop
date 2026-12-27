@@ -44,4 +44,4 @@ Before publishing a signed build, [update package metadata](../Distribution/READ
 
 The record must include `installerSha256` and entries for `cleanInstall`, `upgrade`, `uninstall`, `crashRecovery`, `mixedDpiMultiMonitor`, `rendererMatrix` and `compilerLicense`. Each entry needs a `status` of `passed` and a nonempty `evidence` field tied to the tested installer. Missing evidence blocks verification.
 
-[Version 1.2.1](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.1) is unsigned. Its outstanding checks include trusted signing and broader Windows client and display coverage. The media ledger records approval for the 14 composite restoration files in Singularity. Third-party samples retain their own terms.
+Versions 1.2.1 and 1.2.2 are unsigned. The [one-time 1.2.2 release exception](../docs/VALIDATION.md#version-122) does not apply to later releases. The media ledger records approval for the 14 composite restoration files in Singularity. Third-party samples retain their own terms.

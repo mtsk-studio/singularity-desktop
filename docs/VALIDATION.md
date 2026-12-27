@@ -1,5 +1,15 @@
 # Singularity validation
 
+## Version 1.2.2
+
+The **unsigned** Windows x64 installer comes from [b36f2fd](https://github.com/mtsk-studio/singularity-desktop/commit/b36f2fddeb6fb3b42a6577ec17879fad150b4c93). Only package metadata and documentation changed between the installer build and release tag. The file is 265,618,210 bytes with SHA-256 `EA082D4998E78230CDE9EF1D90D3729A8C09F15DDF0DFC26FE5F7C2261737C59`.
+
+- The [Windows build](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52158475163) passed all 34 tests and verified 47 media hashes.
+- [Server 2022](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52158753495) and [Server 2025](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52158748701) verified the same installer hash across six jobs. Clean installation, upgrades from running 1.2.0 and 1.2.1, removal, desktop restoration and reinstallation passed. All four downgrade attempts were refused with exit code 7. Clean and 1.2.1 jobs also tested Explorer drags in both views and Windows audio with a virtual output.
+- On Windows 11 the separate 1.2.2 renderer harness passed both views at three video speeds, pause, resume and static rendering on Intel UHD Graphics, NVIDIA Quadro P520 and the software renderer. Both GPUs passed procedural rendering. The manual desktop drag tests below used the earlier build.
+
+**One-time release exception.** The maintainer authorized 1.2.2 despite a failed public release check. The distribution metadata matched the installer, but `Verify-PublicRelease.ps1` returned exit code 2. Trusted timestamped signatures, a publisher pin, the verified signed uninstaller and a complete acceptance record are missing. Exact-installer coverage remains incomplete for crash recovery, mixed-DPI multi-monitor use, the full renderer matrix and compiler licensing. The verifier and requirements for future releases remain unchanged.
+
 ## Windows 11 and hosted checks on 2026-12-27 and 2026-12-28
 
 These results apply to [628a639](https://github.com/mtsk-studio/singularity-desktop/commit/628a6390a05478cbf678d49fe7b6491db8d31e3c), an **unreleased** build that still reported 1.2.1. Its unsigned installer had SHA-256 `BDCC554A16B68C2406A8B6EC4801BA3B5E333DE93D0332351D3F4DAF8EA206D7`. A version change or signing produces a different installer that needs separate acceptance.
