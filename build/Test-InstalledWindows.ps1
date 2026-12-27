@@ -39,6 +39,15 @@ Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 . "$PSScriptRoot\InstalledWindows.Capture.ps1"
 . "$PSScriptRoot\InstalledWindows.Grid.ps1"
 . "$PSScriptRoot\InstalledWindows.Desktop.ps1"
+if ($env:BASELINE -in 'clean','1.2.1') {
+    try {
+        & "$PSScriptRoot\InstalledWindows.Audio.ps1"
+    } catch {
+        # Keep collecting lifecycle and motion results. The separate audio gate must fail.
+        Write-Warning $_.Exception.Message
+        "Audio setup failed: $($_.Exception.Message)" | Add-Content "$env:RUNNER_TEMP\audio-failure.txt"
+    }
+}
 $originalWallpaper = Initialize-TestBackground
 $fixture = "$profileDir\keep.txt"
 
