@@ -12,7 +12,7 @@
 - Sound 2: Large Realistic Explosion 08 by DavidDumaisAudio, Pixabay 190269, https://pixabay.com/sound-effects/film-special-effects-large-realistic-explosion-08-190269/
 - Both cues are incorporated into composite soundtracks under the [Pixabay Content License](https://pixabay.com/service/license-summary/) and [terms](https://pixabay.com/service/terms/), which restrict standalone redistribution. The original downloads are excluded from the public tree. Third-party samples are not covered by a project code license.
 - Historical restoration score components, credited conservatively because the surrounding score is reused: USAT BOMB.wav by sandyrb (Freesound 35643), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), https://freesound.org/people/sandyrb/sounds/35643/ ; Large explosion by SamsterBirdies (Freesound 592000), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), https://freesound.org/people/SamsterBirdies/sounds/592000/. Prior mix decoded, resampled, filtered, gain-adjusted and blended these previews; the central explosion was replaced.
-- Window closing cue: cartoon_wink_magic_sparkle.wav by MLaudio (Freesound 511485), CC0 1.0, https://freesound.org/people/MLaudio/sounds/511485/. Creator-supplied slowed WAV bundled byte-for-byte.
+- Historical window closing cue (retained as window-close-sparkle.wav): cartoon_wink_magic_sparkle.wav by MLaudio (Freesound 511485), CC0 1.0, https://freesound.org/people/MLaudio/sounds/511485/. The supplied WAV is bundled byte-for-byte. Window closing now uses the original Devour absorption recording. The icon ejection cues are original sound design.
 - See [audio credits](SingularityDesktop/WebWallpaper/audio/CREDITS.txt) for modifications and source hashes.
 
 ## Original artwork
