@@ -7,16 +7,19 @@ function Test-ExplorerCapture($view, [switch]$ExpectGridRefusal) {
     if ($cfg.CaptureEnabled -or $cfg.Mode -ne 1 -or $cfg.Style -ne $view) {
         throw 'Expected disabled capture with default Eject mode'
     }
-    if (!$script:probeFile) {
+    # An ejected icon can land behind the sidebar. Use fresh clean-install
+    # fixtures and keep checking every digest. The upgrade comparison shares one.
+    if (!$script:probeHashes) { $script:probeHashes = @{} }
+    if (!$script:probeFile -or $env:BASELINE -eq 'clean') {
         $name = 'Probe-' + [guid]::NewGuid().ToString('N').Substring(0,8)
         $file = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) "$name.txt"
         New-Item -ItemType File -Path $file -Value $name | Out-Null
         $script:probeFile = $file
-        $script:probeDigest = (Get-FileHash $file).Hash
+        $script:probeHashes[$file] = (Get-FileHash $file).Hash
     }
     $file = $script:probeFile
     $name = [IO.Path]::GetFileNameWithoutExtension($file)
-    $digest = $script:probeDigest
+    $digest = $script:probeHashes[$file]
     if ((Get-FileHash $file).Hash -ne $digest) { throw 'Fixture changed between tests' }
     $desc = [Windows.Automation.TreeScope]::Descendants
     $label = [Windows.Automation.AutomationElement]::NameProperty
@@ -69,7 +72,11 @@ function Test-ExplorerCapture($view, [switch]$ExpectGridRefusal) {
         $returned -and !$returned.Current.IsOffscreen -and
             !(Test-Path "$profileDir\Settings\parked-icon.json")
     }
-    if ((Get-FileHash $file).Hash -ne $digest) { throw 'Fixture changed' }
+    foreach ($path in $script:probeHashes.Keys) {
+        if ((Get-FileHash -LiteralPath $path).Hash -ne $script:probeHashes[$path]) {
+            throw 'Fixture changed'
+        }
+    }
     Write-Host "PASS $view fixture intact and visible after drag"
     if ($ExpectGridRefusal) {
         if (!($events -match 'Capture paused.*Align icons to grid') -or
