@@ -24,7 +24,8 @@ if($ExpectedPublisherThumbprint -notmatch "^[0-9A-Fa-f]{40}$"){$fail.Add("Expect
 $installedDll=Join-Path (Split-Path $InstalledExe -Parent) "SingularityDesktop.dll"
 $launcher = Join-Path $root 'StartupLauncher/SingularityStartup.exe'
 $helper = Join-Path $root 'StartupLauncher/SingularityStartupSetup.exe'
-foreach($f in @($Installer,$InstalledExe,$installedDll,$launcher,$helper)){
+$uninstaller = Join-Path $root 'dist/signed-uninstaller.exe'
+foreach($f in @($Installer,$InstalledExe,$installedDll,$launcher,$helper,$uninstaller)){
  if(!(Test-Path -LiteralPath $f -PathType Leaf)){$fail.Add("Missing signed binary: $f");continue}
  $sig=Get-AuthenticodeSignature -LiteralPath $f
  Require ($sig.Status -eq 'Valid' -and $null -ne $sig.TimeStamperCertificate) "Trusted timestamped Authenticode signature missing: $f"
