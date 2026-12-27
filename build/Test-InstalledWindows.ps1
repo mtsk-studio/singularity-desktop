@@ -34,6 +34,10 @@ if ($env:BASELINE -ne 'clean' -and (Get-FileHash $old).Hash -ne $hashes[$env:BAS
 Write-Host "Verified installer hashes. Candidate $hash"
 Write-Host "Windows $([Environment]::OSVersion.Version) session $((Get-Process -Id $PID).SessionId)"
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+. "$PSScriptRoot\InstalledWindows.UI.ps1"
+$originalWallpaper = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper
+$fixture = "$profileDir\keep.txt"
 
 function Wait-ForCondition($description, [scriptblock]$condition) {
     $limit = (Get-Date).AddSeconds(45)
@@ -102,11 +106,15 @@ function Test-Window($initial, $next) {
     $appId = (Get-SettingsWindow).Current.ProcessId
     Start-Sleep -Seconds 6
     if (!(Get-Process -Id $appId).Responding) { throw 'Settings unresponsive' }
+    Test-WallpaperMotion $initial
+    Test-SettingsSections
     Invoke-AppButton 'Appearance'
     if ($initial -eq 'top') { Confirm-View $initial }
     Invoke-AppButton "$next View"
     Confirm-View $next
     Invoke-AppButton 'Appearance'
+    Start-Sleep -Seconds 2
+    Test-WallpaperMotion $next
     Invoke-AppButton 'Deactivate'
     Invoke-AppButton 'Activate'
     Start-Sleep -Seconds 4
@@ -142,7 +150,11 @@ function Confirm-Removed {
         'DesktopIntegration\wallpaper-original.json') {
         if (Test-Path "$profileDir\$journal") { throw "Pending recovery $journal" }
     }
-    if ((Get-Content "$profileDir\keep.txt" -Raw).Trim() -ne 'fixture') { throw 'Unrelated file changed' }
+    if ((Get-Content $fixture -Raw).Trim() -ne 'fixture') { throw 'Unrelated file changed' }
+    if ((Get-ItemProperty 'HKCU:\Control Panel\Desktop').Wallpaper -ne $originalWallpaper) {
+        throw 'Original wallpaper path was not restored'
+    }
+    Write-Host 'PASS original wallpaper registry value restored'
     Write-Host 'PASS no pending recovery files, unrelated file intact'
 }
 
@@ -182,7 +194,12 @@ try {
         Confirm-Install $version
         if (!(Get-Process -Id $after).Responding) { throw 'Downgrade disrupted app' }
     }
-    Set-Content "$profileDir\keep.txt" 'fixture'
+    if ($env:BASELINE -eq 'clean') {
+        # TrialRollback is excluded from ownership even during a confirmed purge.
+        New-Item -ItemType Directory "$profileDir\TrialRollback" | Out-Null
+        $fixture = "$profileDir\TrialRollback\keep.txt"
+    }
+    Set-Content $fixture 'fixture'
     Invoke-Maintenance "$dir\unins000.exe" 'remove'
     Confirm-Removed
     Confirm-View $expected
@@ -192,11 +209,15 @@ try {
     Wait-ForCondition 'window after reinstall' { Get-SettingsWindow }
     Start-Sleep -Seconds 5
     Confirm-View $expected
-    Invoke-Maintenance "$dir\unins000.exe" 'remove'
-    Confirm-Removed
     if (Select-String $activity -Pattern 'Unhandled runtime failure|Startup failed:|Unobserved background task failure') {
         throw 'Application error recorded'
     }
+    if ($env:BASELINE -eq 'clean') {
+        Test-UninstallPrompts
+    } else {
+        Invoke-Maintenance "$dir\unins000.exe" 'remove'
+    }
+    Confirm-Removed
 } finally {
     if (Test-Path $activity) { Get-Content $activity -Tail 45 }
 }
