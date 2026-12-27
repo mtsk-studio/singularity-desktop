@@ -1,14 +1,37 @@
-# Singularity 1.2.0 validation
+# Singularity validation
+
+## 1.2.1 checks on 2026-12-27
+
+Windows x64 build 26300, .NET SDK 10.0.405. The public installer and the local candidate are separate binaries.
+
+### Published release
+
+- Built the application in a clean checkout of tag [v1.2.1](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.1) at `12f6166` with `dotnet build SingularityDesktop/SingularityDesktop.csproj -c Release -r win-x64 --nologo -warnaserror`. The build reported zero warnings and zero errors.
+- Downloaded the installer and checksum file from that release. Both SHA-256 values matched GitHub asset metadata. The 265,606,388-byte installer matched the checksum file, with SHA-256 `87712A0CA54B979EE8E7BE4B46E5716D383B7ED1F53302A6393270FB843FF01D`.
+- Ran `build/Test-Distribution.ps1 -Installer` against that download using the revised checkout. The embedded product version, size and SHA-256 matched the 1.2.1 package pins. Windows Authenticode reported `NotSigned`. Setup was never launched.
+
+### Revised source
+
+- At `da2db8c`, all 21 Windows x64 Release tests passed (zero skipped). They cover update metadata, checksum and redirect policy, settings migration and recovery, uninstall file safety and parked-icon journals. HTTP responses are simulated and file fixtures use temporary directories.
+- All 47 media hashes matched. For the six speed variants of each restoration mix, decoded PCM matched its own master over 0–8.2 seconds for Sound 1 and 3–5 seconds for Sound 2. All 14 files still require rights review.
+- Recompiled 22 shaders without a tracked bytecode change. Ran `NativeGpuVideo/Verify-NativeRenderer.ps1 -SkipVideo`. The reference comparisons, 156 icon trajectories, hardware rendering checks, offscreen cinematic checks and 2160, 4320 and 8640 square tiled frames passed. The tiled output was downsampled to 720 square. Video playback benchmarks were skipped.
+- `build/Build-Local.ps1` published a self-contained win-x64 build and built both startup binaries. The startup token policy self-test passed. Inno Setup 6.7.3 produced an unsigned 1.2.1 installer (265,644,903 bytes). Checked the packaged license and matched SHA-256 `86E057A19D7F6F4B45CB1A7E3DB8D7EA985BE69DA12C3EC8FFAE0F1B1E4157A4` against the locally generated checksum.
+- Parsed the PowerShell scripts and linted the build workflow with actionlint. The verification helper accepted a timestamped Microsoft .NET binary copied to a temporary uninstaller filename and rejected a different expected publisher. A compiler probe confirmed that a failing uninstaller signing callback blocks compilation. No publisher signing or hosted Actions run was performed.
+- `Verify-PublicRelease.ps1` with the public installer, local payload and no publisher pin or acceptance record returned exit code 2. Audio approval, publisher signatures, the verified uninstaller and acceptance evidence remain outstanding.
+
+No clean install, upgrade, real uninstall, interactive UI test, desktop crash recovery, mixed-DPI test, full renderer matrix or compiler license acceptance was performed for 1.2.1. The earlier observations below concern older builds.
+
+## Historical 1.2.0 validation
 
 These results summarize local checks on the Windows renderer and installer. See the [release](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.0) for the public binary and its SHA-256 checksum.
 
-## Graphics and recovery
+### Graphics and recovery
 
 The native renderer matched three reference starfields pixel for pixel. Recompiling all 22 shader outputs produced identical bytecode. Checks covered independent star, nebula and debris layers, both disc views, cinematic effects, icon paths and pause and resume.
 
 In the browser fallback, clearing the background canvas while orbital stars continued to move reproduced the missing sky. Recovery restored the distant stars, nebula and debris even without a graphics restoration event. The original Windows trigger remains unknown.
 
-## Memory under load
+### Memory under load
 
 Two 360-frame playback runs on the versioned build peaked at 90.2 and 99.5 MiB of private resident memory. Separate full-scene stress runs sampled the renderer every 50 ms, including transitions.
 
@@ -19,7 +42,7 @@ Two 360-frame playback runs on the versioned build peaked at 90.2 and 99.5 MiB o
 
 Playback resumed after all three interruptions. Private resident memory excludes shared pages. Commit includes nonresident allocations. The working set also counts shared pages. The 100-150 MiB target applies to normal native playback. Short peaks, multiple displays, drivers and other effects can push usage higher.
 
-## Graphics activity and battery policy
+### Graphics activity and battery policy
 
 Each mode ran in a separate desktop renderer during development. Edge and Top used a 1080-square live target with 10,000 stars, dust and debris. Video used 260 stars. Each stage included 28 memory samples. GPU values show mean activity on the busiest matching process engine after initialization.
 
@@ -40,7 +63,7 @@ Each mode ran in a separate desktop renderer during development. Edge and Top us
 
 The simulated battery transition switched to a static image and a 125 ms idle timer. Both GPU counters fell to zero. The resumed video peak exceeded the memory target. Earlier stress runs under concurrent load reached 195 MiB. These observations do not establish a memory cap or isolate battery drain. A physical discharge measurement included other work and had no app-off baseline.
 
-## Installation and updates
+### Installation and updates
 
 The offline Windows Server 2025 evaluation VM exercised the production installer before the version bump. Its development build still reported 1.1.0. The public 1.2.0 binary has a different checksum.
 
