@@ -7,10 +7,17 @@ function Test-ExplorerCapture($view) {
     if ($cfg.CaptureEnabled -or $cfg.Mode -ne 1 -or $cfg.Style -ne $view) {
         throw 'Expected disabled capture with default Eject mode'
     }
-    $name = 'Probe-' + [guid]::NewGuid().ToString('N').Substring(0,8)
-    $file = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) "$name.txt"
-    New-Item -ItemType File -Path $file -Value $name | Out-Null
-    $digest = (Get-FileHash $file).Hash
+    if (!$script:probeFile) {
+        $name = 'Probe-' + [guid]::NewGuid().ToString('N').Substring(0,8)
+        $file = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) "$name.txt"
+        New-Item -ItemType File -Path $file -Value $name | Out-Null
+        $script:probeFile = $file
+        $script:probeDigest = (Get-FileHash $file).Hash
+    }
+    $file = $script:probeFile
+    $name = [IO.Path]::GetFileNameWithoutExtension($file)
+    $digest = $script:probeDigest
+    if ((Get-FileHash $file).Hash -ne $digest) { throw 'Fixture changed between tests' }
     $desc = [Windows.Automation.TreeScope]::Descendants
     $label = [Windows.Automation.AutomationElement]::NameProperty
     $filter = New-Object Windows.Automation.PropertyCondition($label, 'Enable icon capture')
@@ -30,6 +37,7 @@ function Test-ExplorerCapture($view) {
     $long = New-Object Windows.Automation.PropertyCondition($label, "$name.txt")
     $match = New-Object Windows.Automation.OrCondition($short, $long)
     $desktop = [Windows.Automation.AutomationElement]::RootElement
+    Wait-ForCondition "Explorer listed $name" { $desktop.FindFirst($desc, $match) }
     $item = $desktop.FindFirst($desc, $match)
     if (!$item -or (Get-Process -Id $item.Current.ProcessId).Name -ne 'explorer') {
         throw 'Missing Explorer test file'
