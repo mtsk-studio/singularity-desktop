@@ -81,7 +81,7 @@ internal sealed partial class NativeWallpaperHost
         }
     }
 
-    byte[] ReadFrame(bool clean)
+    internal byte[] ReadFrame(bool clean)
     {
         if (scene == null || ctx == null || dev == null || target == null)
             throw new InvalidOperationException("Native surface unavailable.");
