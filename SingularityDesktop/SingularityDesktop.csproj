@@ -18,27 +18,27 @@
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
     <PackageReference Include="Vortice.MediaFoundation" Version="3.8.3" />
     <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
-    <Compile Include="..\NativeGpuVideo\NativeCinematicTimeline.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeGpuReadback.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeCinematicScene.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeRuptureLayer.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\CinematicDiscLayer.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeMatterRenderer.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeTiledGravity.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeGravityLayer.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\GravitySmoke.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeIconAudio.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeIconPaths.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeIconLayer.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeEffectBatch.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeGravityTrails.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\SceneSettings.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\SceneCompositor.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeStarRaster.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeSpaceAssets.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeRockField.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\NativeRockField.Snapshots.cs" Link="Native\%(Filename)%(Extension)" />
-    <Compile Include="..\NativeGpuVideo\RockLayer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Cinematic\NativeCinematicTimeline.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Scene\NativeGpuReadback.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Cinematic\NativeCinematicScene.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Cinematic\NativeRuptureLayer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Cinematic\CinematicDiscLayer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Cinematic\NativeMatterRenderer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Gravity\NativeTiledGravity.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Gravity\NativeGravityLayer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Gravity\GravitySmoke.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Icons\NativeIconAudio.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Icons\NativeIconPaths.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Icons\NativeIconLayer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Icons\NativeEffectBatch.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Gravity\NativeGravityTrails.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Scene\SceneSettings.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Scene\SceneCompositor.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Scene\NativeStarRaster.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Scene\NativeSpaceAssets.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Scene\NativeRockField.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Scene\NativeRockField.Snapshots.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Scene\RockLayer.cs" Link="Native\%(Filename)%(Extension)" />
     <Content Include="..\NativeGpuVideo\Shaders\CinematicDisc.vs.cso" Link="NativeShaders\%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
