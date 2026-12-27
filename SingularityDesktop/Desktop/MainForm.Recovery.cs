@@ -1,51 +1,7 @@
-using System.Diagnostics;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
-using System.Text.Json;
-
 namespace SingularityDesktop;
 
 sealed partial class MainForm
 {
-    static List<ParkRecord> ReadJournal()
-    {
-        if (!File.Exists(Journal))
-            return [];
-        var raw = File.ReadAllText(Journal);
-        return raw.TrimStart().StartsWith("[")
-            ? (JsonSerializer.Deserialize<List<ParkRecord>>(raw) ?? [])
-            :
-            [
-                JsonSerializer.Deserialize<ParkRecord>(raw)
-                    ?? throw new InvalidOperationException("Invalid recovery record."),
-            ];
-    }
-
-    static void SaveJournal(List<ParkRecord> records)
-    {
-        if (records.Count == 0)
-        {
-            if (File.Exists(Journal))
-                File.Delete(Journal);
-            return;
-        }
-        // Make the recovery record durable before changing any Explorer position.
-        using (
-            var stream = new FileStream(
-                Journal + ".tmp",
-                FileMode.Create,
-                FileAccess.Write,
-                FileShare.None
-            )
-        )
-        {
-            JsonSerializer.Serialize(stream, records);
-            stream.Flush(true);
-        }
-        File.Move(Journal + ".tmp", Journal, true);
-    }
-
     internal static bool RestoreIconAt(
         string path,
         Point original,
@@ -130,7 +86,8 @@ sealed partial class MainForm
 
     internal static void Recover(bool force = false)
     {
-        var records = ReadJournal();
+        var journal = IconJournal.Current;
+        var records = journal.Read();
         var unresolved = RecoverRecords(
             records,
             r =>
@@ -149,7 +106,7 @@ sealed partial class MainForm
                     || !Slots.Free(item.Position, Native.Items(), r.Path, Native.Spacing());
                 return !needsRestore || RestoreIcon(r.Path, new Point(r.X, r.Y));
             },
-            SaveJournal
+            journal.Save
         );
         if (unresolved.Count > 0)
             throw new InvalidOperationException(
@@ -159,7 +116,7 @@ sealed partial class MainForm
 
     bool RecoveryBlocked()
     {
-        return captures.Any(c => c.RecoverOnly) || (captures.Count == 0 && File.Exists(Journal));
+        return captures.Any(c => c.RecoverOnly) || (captures.Count == 0 && IconJournal.Current.Exists);
     }
 
     void RetryPendingRecovery(long now)
@@ -169,7 +126,7 @@ sealed partial class MainForm
         nextRecovery = now + 5000;
         try
         {
-            if (File.Exists(Journal))
+            if (IconJournal.Current.Exists)
             {
                 Recover();
                 Report("Pending desktop recovery completed.");
@@ -190,7 +147,7 @@ sealed partial class MainForm
         recoverOnly && now >= due;
 
     void PersistCaptures() =>
-        SaveJournal(
+        IconJournal.Current.Save(
             captures
                 .Where(c => !c.Landed)
                 .Select(c => new ParkRecord(

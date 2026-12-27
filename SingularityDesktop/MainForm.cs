@@ -105,16 +105,6 @@ sealed partial class MainForm : Form
     readonly List<CaptureJob> captures = [];
     readonly CaptureLoopGuard captureLoops = new();
 
-    internal sealed record ParkRecord(
-        string Path,
-        int X,
-        int Y,
-        int ParkX = -5000,
-        int ParkY = -5000
-    );
-
-    static string Journal => Path.Combine(Program.DataRoot, "parked-icon.json");
-
     static bool IsParked(string path, Point p) =>
         Native.Items().Any(i => Slots.Same(i.Path, path) && i.Position == p);
 

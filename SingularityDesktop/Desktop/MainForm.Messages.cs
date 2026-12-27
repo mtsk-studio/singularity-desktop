@@ -136,7 +136,7 @@ sealed partial class MainForm
                         if (uninstall && !SetupRequests.RemovalPending())
                             throw new IOException("The removal request expired.");
                         if (
-                            File.Exists(Journal)
+                            IconJournal.Current.Exists
                             || File.Exists(Path.Combine(Program.DataRoot, "devour-mute-lease.json"))
                             || File.Exists(
                                 Path.Combine(Program.DataRoot, "recycle-widget-lease.json")
