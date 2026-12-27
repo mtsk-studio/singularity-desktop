@@ -3,6 +3,26 @@ namespace SingularityDesktop.Tests;
 public class IconJournalTests
 {
     [Fact]
+    public void ParkingRequiresTheRightIconAtTheExactRequestedPosition()
+    {
+        var target = new System.Drawing.Point(-5000, -5000);
+        var icon = new Native.DesktopItem("fixture.txt", target);
+        IconRecovery.VerifyParking(icon.Path, target, [icon]);
+        var other = icon with { Path = "other.txt" };
+        var missing = Assert.Throws<InvalidOperationException>(
+            () => IconRecovery.VerifyParking(icon.Path, target, [other])
+        );
+        Assert.Contains("stopped listing", missing.Message);
+        var moved = icon with { Position = new System.Drawing.Point(-4999, -5000) };
+        var mismatch = Assert.Throws<InvalidOperationException>(
+            () => IconRecovery.VerifyParking(icon.Path, target, [other, moved])
+        );
+        Assert.Contains(target.ToString(), mismatch.Message);
+        Assert.Contains(moved.Position.ToString(), mismatch.Message);
+        Assert.DoesNotContain(icon.Path, mismatch.Message);
+    }
+
+    [Fact]
     public void PersistsEachSuccessAndRetainsMissingAndFailedRestores()
     {
         List<ParkRecord> records = [

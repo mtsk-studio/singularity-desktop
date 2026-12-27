@@ -2,6 +2,35 @@ namespace SingularityDesktop;
 
 internal static class IconRecovery
 {
+    internal static void Park(string path, Point target)
+    {
+        if (!Native.Position(path, target))
+            throw new InvalidOperationException("Explorer could not find the icon to hide.");
+        VerifyParking(path, target, Native.Items());
+    }
+
+    internal static void VerifyParking(
+        string path,
+        Point target,
+        IEnumerable<Native.DesktopItem> items
+    )
+    {
+        Point? observed = null;
+        foreach (var item in items)
+        {
+            if (!Slots.Same(item.Path, path))
+                continue;
+            if (item.Position == target)
+                return;
+            observed = item.Position;
+        }
+        throw new InvalidOperationException(
+            observed.HasValue
+                ? $"Explorer could not hide icon. Requested {target}, observed {observed.Value}."
+                : "Explorer stopped listing the icon after the move."
+        );
+    }
+
     internal static bool IsParked(string path, Point p) =>
         Native.Items().Any(i => Slots.Same(i.Path, path) && i.Position == p);
 

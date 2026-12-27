@@ -189,15 +189,13 @@ sealed partial class MainForm
                         );
                     }
                     c.AwaitDragEnd = false;
-                    if (!Native.Position(c.Path, c.Parking) || !IconRecovery.IsParked(c.Path, c.Parking))
-                        throw new InvalidOperationException("Explorer could not hide icon.");
+                    IconRecovery.Park(c.Path, c.Parking);
                     c.Parked = true;
                     Report("Icon hidden: " + c.Name);
                 }
                 if (c.Parked && released && !IconRecovery.IsParked(c.Path, c.Parking))
                 {
-                    if (!Native.Position(c.Path, c.Parking) || !IconRecovery.IsParked(c.Path, c.Parking))
-                        throw new InvalidOperationException("Could not maintain hidden icon.");
+                    IconRecovery.Park(c.Path, c.Parking);
                 }
                 if (
                     c.Parked
