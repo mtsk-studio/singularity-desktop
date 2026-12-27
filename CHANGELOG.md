@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.2.2 (unreleased)
 
 ### Fixed
 
+- Restored wallpaper animation on desktops where Explorer had not created a background layer behind the icons.
+- When switching from a solid background, Singularity now waits for Windows to confirm the fallback wallpaper before retrying.
+- Wallpaper cleanup preserves unrelated PNG files and images needed for restoration.
 - Icon capture now detects incompatible Explorer placement settings before moving an icon and verifies its position again before completing the action.
 - A failed audio device can reopen on the next icon sound after the device becomes available.
 - Switching views isolates delayed media notifications from the previous video. Repeated video timestamps no longer mask a stalled stream.
