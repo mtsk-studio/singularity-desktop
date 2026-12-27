@@ -1,5 +1,25 @@
 # Singularity validation
 
+## Unreleased Windows 11 checks on 2026-12-27
+
+The candidate was built from `ecc1a82` on Windows 11 Pro x64 build 26300 with .NET SDK 10.0.405. Subsequent documentation changes do not change the application binary.
+
+| Check | Observed result |
+| --- | --- |
+| Release tests | 30 passed, none skipped. The new cases exercise playback notification isolation, repeated timestamps, pause and looping. |
+| NativeRegression | Intel UHD Graphics and NVIDIA Quadro P520 each passed Edge and Top at 100%, 50% and 25% video speed, static rendering and procedural rendering. Microsoft Basic Render Driver passed the video and static checks. All three passed pause and resume. |
+| Audio | Five icon effects each completed at least 20 buffers on the native Windows output at 8% app volume. Mute produced no additional completed buffers. These counters do not measure speaker loudness or subjective quality. |
+| Native renderer suite | Shader compilation, reference assets, 156 icon trajectories, cinematic and effects checks, and tiled rendering through 8640 square passed. Both 1440-square video inputs completed 360 frames with pause and resume on Intel UHD. No shutdown command was issued. |
+| Desktop integration | A temporary Windows host loaded the published application DLL with an isolated profile and preview settings. The real settings form attached to Explorer. Edge, Top and Edge again decoded 81, 82 and 82 additional frames in 1.35-second intervals, with changing frame contents. Deactivation, reactivation and close passed. |
+| Explorer recovery | With free placement already enabled, a harness invoked the capture routine on a temporary file. Both views parked and ejected it. Closing during a third capture restored it and cleared the journal. A separate process exited after parking another temporary file. Startup in a second process recovered its exact position. This simulated an interruption at the journal boundary. |
+| WebView2 | The same published DLL with the compatibility path selected played Edge, Top and Edge again, advanced the active video's frame count, deactivated, reactivated and closed. |
+
+The live checks used temporary data, did not exercise a physical mouse drag, did not enable recycling and did not replace the installed copy. The original settings, pending wallpaper recovery record and installed executable hashes matched after testing. Existing desktop icon positions matched after the capture test. The tests sampled the renderer output, not the user's screen.
+
+The unsigned local installer is 265,628,865 bytes, SHA-256 `7202C6F2F55110FB5DBEDC77A22E8285EC08D6CE8BDDF213A4D8E1B3C6318747`. Windows 11 Sandbox build 26100 blocked it before installation under Application Control. Earlier hosted lifecycle tests below apply only to the indicated revisions. The revised hosted workflow has not run against this candidate. The intermittent Server Edge sampling failure has not been proven resolved.
+
+The public release check returned exit code 2. The existing npm and WinGet pins match the published installer. The new installer differs and lacks trusted timestamped publisher signatures, a verified signed uninstaller, a publisher pin and acceptance evidence for this exact package. Clean installation, upgrade, removal, crash recovery, mixed-DPI displays, renderer acceptance and compiler licensing must be documented for the final package before release.
+
 ## 1.2.1 checks on 2026-12-27
 
 Windows x64 build 26300, .NET SDK 10.0.405. The public installer and the local candidate are separate binaries.
