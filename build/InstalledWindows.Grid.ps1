@@ -1,9 +1,11 @@
 # Exercise both views with free placement, then check the incompatible layout.
 function Test-GridCapture($view, [scriptblock]$bothViews) {
     if ($env:ISOLATION -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true' -or
-        $env:BASELINE -ne 'clean' -or $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch') {
-        throw 'Grid comparison requires the clean hosted test VM.'
+        $env:BASELINE -notin 'clean','1.2.1' -or $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch' -or
+        $env:RUNNER_OS -ne 'Windows' -or $env:BUILD_SHA -notmatch '^[a-f0-9]{40}$') {
+        throw 'Grid comparison requires an isolated hosted lifecycle test.'
     }
+    if (!('ExplorerGrid' -as [type])) {
     Add-Type -ReferencedAssemblies System.Core, Microsoft.CSharp -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -58,6 +60,7 @@ public static class ExplorerGrid {
     }
 }
 '@
+    }
     $original = [ExplorerGrid]::Alignment($null)
     Write-Host "Explorer grid alignment default $original"
     try {
@@ -65,6 +68,10 @@ public static class ExplorerGrid {
         Start-Sleep -Seconds 1
         Write-Host 'Explorer grid alignment disabled for both views'
         & $bothViews
+        # Only the candidate implements the explicit guard. Require actual
+        # ejection with free placement before testing the refusal separately.
+        $revision = (Get-Item "$dir\SingularityDesktop.dll").VersionInfo.ProductVersion
+        if ($revision -notlike "*$env:BUILD_SHA*") { return }
         if (![ExplorerGrid]::Alignment($true)) { throw 'Grid comparison unavailable' }
         Start-Sleep -Seconds 1
         Write-Host 'Explorer grid alignment enabled for refusal check'

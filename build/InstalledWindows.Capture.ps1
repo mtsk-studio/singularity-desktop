@@ -7,20 +7,18 @@ function Test-ExplorerCapture($view, [switch]$ExpectGridRefusal) {
     if ($cfg.CaptureEnabled -or $cfg.Mode -ne 1 -or $cfg.Style -ne $view) {
         throw 'Expected disabled capture with default Eject mode'
     }
-    # An ejected icon can land behind the sidebar. Use fresh clean-install
-    # fixtures and keep checking every digest. The upgrade comparison shares one.
+    # Ejection can place a fixture behind the sidebar. Use a new file per
+    # drag and keep checking all earlier hashes across the replacement.
     if (!$script:probeHashes) { $script:probeHashes = @{} }
-    if (!$script:probeFile -or $env:BASELINE -eq 'clean') {
-        $name = 'Probe-' + [guid]::NewGuid().ToString('N').Substring(0,8)
-        $file = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) "$name.txt"
-        New-Item -ItemType File -Path $file -Value $name | Out-Null
-        $script:probeFile = $file
-        $script:probeHashes[$file] = (Get-FileHash $file).Hash
+    foreach ($path in $script:probeHashes.Keys) {
+        if ((Get-FileHash -LiteralPath $path).Hash -ne $script:probeHashes[$path]) {
+            throw 'Fixture changed between tests'
+        }
     }
-    $file = $script:probeFile
-    $name = [IO.Path]::GetFileNameWithoutExtension($file)
-    $digest = $script:probeHashes[$file]
-    if ((Get-FileHash $file).Hash -ne $digest) { throw 'Fixture changed between tests' }
+    $name = 'Probe-' + [guid]::NewGuid().ToString('N').Substring(0,8)
+    $file = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) "$name.txt"
+    New-Item -ItemType File -Path $file -Value $name | Out-Null
+    $script:probeHashes[$file] = (Get-FileHash $file).Hash
     $desc = [Windows.Automation.TreeScope]::Descendants
     $label = [Windows.Automation.AutomationElement]::NameProperty
     $filter = New-Object Windows.Automation.PropertyCondition($label, 'Enable icon capture')
@@ -54,7 +52,8 @@ function Test-ExplorerCapture($view, [switch]$ExpectGridRefusal) {
     $targetY = [int]($bounds.Height * $cfg.CaptureY)
     $offset = @(Get-Content $activity).Count
     $revision = (Get-Item $exe).VersionInfo.ProductVersion.Trim()
-    Write-Host "Windows wave output devices $([DesktopProbe]::waveOutGetNumDevs())"
+    $outputs = [DesktopProbe]::waveOutGetNumDevs()
+    Write-Host "Windows wave output devices $outputs"
     Write-Host "Dragging $name on $view from $x,$y to $targetX,$targetY"
     [DesktopProbe]::DragFixture($x, $y, $targetX, $targetY)
     Start-Sleep -Milliseconds 800
@@ -91,8 +90,9 @@ function Test-ExplorerCapture($view, [switch]$ExpectGridRefusal) {
     } else {
         Write-Host "PASS $view Explorer capture and ejection"
     }
-    if ($events -match 'Native icon audio:') {
-        "$revision $view audio error" | Add-Content "$env:RUNNER_TEMP\capture-failure.txt"
+    if ((!$ExpectGridRefusal -and !$outputs) -or ($events -match 'Native icon audio:')) {
+        "$revision $view audio unavailable or failed ($outputs devices)" |
+            Add-Content "$env:RUNNER_TEMP\audio-failure.txt"
     }
     Invoke-AppButton 'Gravity & Capture'
     $switch = (Get-SettingsWindow).FindFirst($desc, $filter)

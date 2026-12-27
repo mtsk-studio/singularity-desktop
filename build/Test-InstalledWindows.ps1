@@ -128,8 +128,7 @@ function Test-Window($initial, $next) {
             Invoke-AppButton 'Appearance'
             Test-ExplorerCapture $initial
         }
-        if ($env:BASELINE -eq 'clean') { Test-GridCapture $initial $bothViews }
-        else { & $bothViews }
+        Test-GridCapture $initial $bothViews
         Invoke-AppButton 'Appearance'
         Invoke-AppButton "$next View"
         Confirm-View $next

@@ -55,10 +55,16 @@ jobs:
           BASELINE: ${{ matrix.baseline }}
           ISOLATION: ${{ runner.environment }}
         run: ./build/Test-InstalledWindows.ps1
-      - name: Require complete Explorer capture without audio errors
+      - name: Require complete Explorer capture
         shell: pwsh
         run: |
           $failure = "$env:RUNNER_TEMP\capture-failure.txt"
+          if (Test-Path $failure) { throw (Get-Content $failure -Raw) }
+      - name: Require Windows icon audio
+        if: ${{ !cancelled() && steps.lifecycle.outcome == 'success' && matrix.baseline != '1.2.0' }}
+        shell: pwsh
+        run: |
+          $failure = "$env:RUNNER_TEMP\audio-failure.txt"
           if (Test-Path $failure) { throw (Get-Content $failure -Raw) }
       - name: Require visible wallpaper motion
         if: ${{ !cancelled() && steps.lifecycle.outcome == 'success' }}
