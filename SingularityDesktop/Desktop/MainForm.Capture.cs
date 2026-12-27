@@ -138,8 +138,6 @@ sealed partial class MainForm
         )
             return;
         nextClearance = now + .65;
-        if (!Native.ManualIcons())
-            return;
         foreach (
             var w in Surfaces()
                 .Where(w =>
@@ -161,6 +159,8 @@ sealed partial class MainForm
                 .ToArray();
             if (inside.Length == 0)
                 continue;
+            if (CaptureLayout.Check() != null)
+                return;
             bool changed = false;
             foreach (var i in inside)
             {
@@ -196,10 +196,12 @@ sealed partial class MainForm
             || RecoveryBlocked()
         )
             return false;
-        if (!Native.ManualIcons())
-            throw new InvalidOperationException(
-                "Disable Auto arrange icons to capture desktop icons."
-            );
+        if (CaptureLayout.Check() is string reason)
+        {
+            cancelled = true;
+            Report(reason);
+            return false;
+        }
         var batch = candidates
             .Where(i =>
                 w.Bounds.Contains(i.Position) && !captures.Any(c => Slots.Same(c.Path, i.Path))

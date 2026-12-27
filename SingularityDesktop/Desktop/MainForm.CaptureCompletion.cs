@@ -32,6 +32,9 @@ sealed partial class MainForm
         var w = c.Surface;
         if (w.Disposed)
             throw new InvalidOperationException("Capture display unavailable.");
+        if (CaptureLayout.Check() is string reason)
+            throw new InvalidOperationException(reason);
+        IconRecovery.VerifyParking(c.Path, c.Parking, Native.Items());
         if (c.Action == CaptureMode.Recycle)
         {
             if (

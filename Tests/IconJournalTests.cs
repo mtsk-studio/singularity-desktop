@@ -2,6 +2,21 @@ namespace SingularityDesktop.Tests;
 
 public class IconJournalTests
 {
+    [Theory]
+    [InlineData(1, 0x20, null)]
+    [InlineData(1, 0x24, "Align icons to grid")]
+    [InlineData(1, 0x21, "Auto arrange icons")]
+    [InlineData(0, 0x20, "Auto arrange icons")]
+    [InlineData(-1, 0x20, "Cannot verify")]
+    public void CaptureRequiresVerifiedFreePlacement(int result, int flags, string? message)
+    {
+        var reason = CaptureLayout.BlockReason(result, (uint)flags);
+        if (message == null)
+            Assert.Null(reason);
+        else
+            Assert.Contains(message, reason);
+    }
+
     [Fact]
     public void ParkingRequiresTheRightIconAtTheExactRequestedPosition()
     {
