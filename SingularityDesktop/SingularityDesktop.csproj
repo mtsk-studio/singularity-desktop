@@ -30,10 +30,13 @@
     <Compile Include="..\NativeGpuVideo\Icons\NativeIconAudio.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\Icons\NativeIconPaths.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\Icons\NativeIconLayer.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Icons\NativeIconLayer.Trails.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\Icons\NativeEffectBatch.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\Gravity\NativeGravityTrails.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\Scene\SceneSettings.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\Scene\SceneCompositor.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Scene\SceneCompositor.Drawing.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\Scene\SceneCompositor.Environment.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\Scene\NativeStarRaster.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\Scene\NativeSpaceAssets.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\Scene\NativeRockField.cs" Link="Native\%(Filename)%(Extension)" />
