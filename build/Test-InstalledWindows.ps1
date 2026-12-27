@@ -36,6 +36,7 @@ Write-Host "Windows $([Environment]::OSVersion.Version) session $((Get-Process -
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 . "$PSScriptRoot\InstalledWindows.UI.ps1"
+. "$PSScriptRoot\InstalledWindows.Capture.ps1"
 . "$PSScriptRoot\InstalledWindows.Desktop.ps1"
 $originalWallpaper = Initialize-TestBackground
 $fixture = "$profileDir\keep.txt"
@@ -116,6 +117,18 @@ function Test-Window($initial, $next) {
     Invoke-AppButton 'Appearance'
     Start-Sleep -Seconds 2
     Test-WallpaperMotion $next
+    if ($env:BASELINE -eq 'clean') {
+        Test-ExplorerCapture $next
+        Invoke-AppButton 'Appearance'
+        Invoke-AppButton "$initial View"
+        Confirm-View $initial
+        Invoke-AppButton 'Appearance'
+        Test-ExplorerCapture $initial
+        Invoke-AppButton 'Appearance'
+        Invoke-AppButton "$next View"
+        Confirm-View $next
+        Invoke-AppButton 'Appearance'
+    }
     Invoke-AppButton 'Deactivate'
     Invoke-AppButton 'Activate'
     Start-Sleep -Seconds 4

@@ -6,6 +6,25 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 
 public static class DesktopProbe {
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+
+    public static void DragFixture(int x, int y, int endX, int endY) {
+        if (Environment.GetEnvironmentVariable("ISOLATION") != "github-hosted" || !SetCursorPos(x, y))
+            throw new InvalidOperationException("No test desktop");
+        System.Threading.Thread.Sleep(250);
+        mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+        try {
+            System.Threading.Thread.Sleep(160);
+            for (int i = 1; i <= 32; ++i) {
+                if (!SetCursorPos(x + (endX - x) * i / 32, y + (endY - y) * i / 32))
+                    throw new InvalidOperationException("Drag interrupted");
+                System.Threading.Thread.Sleep(32);
+            }
+            System.Threading.Thread.Sleep(350);
+        } finally { mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+    }
+
     [ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IDesktopWallpaper {
         void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string path);
