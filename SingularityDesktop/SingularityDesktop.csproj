@@ -37,6 +37,7 @@
     <Compile Include="..\NativeGpuVideo\NativeStarRaster.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\NativeSpaceAssets.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\NativeRockField.cs" Link="Native\%(Filename)%(Extension)" />
+    <Compile Include="..\NativeGpuVideo\NativeRockField.Snapshots.cs" Link="Native\%(Filename)%(Extension)" />
     <Compile Include="..\NativeGpuVideo\RockLayer.cs" Link="Native\%(Filename)%(Extension)" />
     <Content Include="..\NativeGpuVideo\Shaders\CinematicDisc.vs.cso" Link="NativeShaders\%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
