@@ -16,15 +16,22 @@ sealed partial class MainForm : Form
         {
             g.DrawIcon(source, new Rectangle(0, 0, size, size));
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            float diameter = size * .43f, rim = Math.Max(1f, size / 16f);
+            float diameter = size * .43f,
+                rim = Math.Max(1f, size / 16f);
             float x = size - diameter - rim;
             g.FillEllipse(Brushes.Black, x - rim, 0, diameter + 2 * rim, diameter + 2 * rim);
             using var red = new SolidBrush(Color.FromArgb(255, 48, 52));
             g.FillEllipse(red, x, rim, diameter, diameter);
         }
         var handle = bitmap.GetHicon();
-        try { return (Icon)Icon.FromHandle(handle).Clone(); }
-        finally { Native.DestroyIcon(handle); }
+        try
+        {
+            return (Icon)Icon.FromHandle(handle).Clone();
+        }
+        finally
+        {
+            Native.DestroyIcon(handle);
+        }
     }
 
     NotifyIcon CreateTray()
@@ -44,14 +51,20 @@ sealed partial class MainForm : Form
         Icon? badged = null;
         void ShowAvailability(Version? version)
         {
-            if (closing || IsDisposed) return;
+            if (closing || IsDisposed)
+                return;
             try
             {
-                tray.Text = version == null ? "Singularity Interactive Desktop"
-                    : $"Singularity - Update available: {version.ToString(3)}";
+                tray.Text =
+                    version == null
+                        ? "Singularity Interactive Desktop"
+                        : $"Singularity - Update available: {version.ToString(3)}";
                 tray.Icon = version == null ? trayIcon : (badged ??= UpdateBadge(trayIcon));
             }
-            catch (Exception ex) { Report("Tray badge unavailable: " + ex.Message); }
+            catch (Exception ex)
+            {
+                Report("Tray badge unavailable: " + ex.Message);
+            }
         }
         updater.AvailabilityChanged += ShowAvailability;
         var menu = new ContextMenuStrip();
