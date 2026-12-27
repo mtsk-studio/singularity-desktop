@@ -1,15 +1,17 @@
 # Helpers for Test-InstalledWindows.ps1. Only the hosted VM test calls these.
 function Get-WallpaperSample {
-    # Sample the middle of the VM display away from the sidebar, icons and taskbar.
+    # Include the bright disc outside the dark central region. Exclude the sidebar and taskbar.
     # Keep only the pixel values in memory, never upload images of a desktop.
     $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $bitmap = New-Object Drawing.Bitmap(256, 256)
+    $left = [int]($bounds.Width * .12)
+    $top = [int]($bounds.Height * .15)
+    $width = [Math]::Min([int]($bounds.Width * .76), $bounds.Width - $left - 340)
+    $bitmap = New-Object Drawing.Bitmap($width, [int]($bounds.Height * .7))
     $graphics = [Drawing.Graphics]::FromImage($bitmap)
     try {
-        $graphics.CopyFromScreen([int]($bounds.Width / 2 - 128), [int]($bounds.Height / 2 - 128),
-            0, 0, $bitmap.Size)
-        for ($y = 0; $y -lt 256; $y += 4) {
-            for ($x = 0; $x -lt 256; $x += 4) { $bitmap.GetPixel($x, $y).ToArgb() }
+        $graphics.CopyFromScreen($left, $top, 0, 0, $bitmap.Size)
+        for ($y = 0; $y -lt $bitmap.Height; $y += 8) {
+            for ($x = 0; $x -lt $bitmap.Width; $x += 8) { $bitmap.GetPixel($x, $y).ToArgb() }
         }
     } finally {
         $graphics.Dispose()
@@ -31,7 +33,9 @@ function Test-WallpaperMotion($view) {
             return
         }
     }
-    throw "No visible motion for $view"
+    $colors = ($before | Sort-Object -Unique).Count
+    Write-Host "No visible motion for $view, $colors colors and $changed changed samples"
+    $script:motionFailures += $view
 }
 
 function Test-SettingsSections {

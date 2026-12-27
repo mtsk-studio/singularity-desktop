@@ -160,6 +160,9 @@ function Confirm-Removed {
 
 $options = '/CURRENTUSER /SP-'
 $version = (Get-Item $setup).VersionInfo.ProductVersion.Trim()
+$script:motionFailures = @()
+Write-Host "Display $([Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+(New-Object -ComObject Shell.Application).MinimizeAll()
 try {
     if ($env:BASELINE -eq 'clean') {
         Invoke-Maintenance $setup 'clean' $options
@@ -218,6 +221,7 @@ try {
         Invoke-Maintenance "$dir\unins000.exe" 'remove'
     }
     Confirm-Removed
+    if ($script:motionFailures.Count) { throw "No motion detected in $script:motionFailures" }
 } finally {
     if (Test-Path $activity) { Get-Content $activity -Tail 45 }
 }
