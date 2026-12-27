@@ -6,6 +6,10 @@ on:
         description: Successful Windows build run ID from a push to main
         required: true
         type: string
+      server_2022:
+        description: Compare on Windows Server 2022 instead of 2025
+        default: false
+        type: boolean
 
 permissions:
   actions: read
@@ -14,7 +18,7 @@ permissions:
 jobs:
   lifecycle:
     if: github.ref == 'refs/heads/main'
-    runs-on: windows-2025
+    runs-on: ${{ inputs.server_2022 && 'windows-2022' || 'windows-2025' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
