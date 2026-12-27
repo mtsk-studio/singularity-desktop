@@ -9,7 +9,8 @@ The [initial WinGet submission](https://github.com/microsoft/winget-pkgs/pull/49
 1. Assign a new application version and prepare the final installer. Preserve all previously published versioned binaries.
 2. Update the npm package version, wrapper URL, displayed version, size and hash. Add a matching WinGet manifest directory.
 3. Run `./build/Test-Distribution.ps1 -Installer ./dist/Singularity-Setup.exe` and verify the package lifecycle on clean Windows accounts.
-4. Review the [packaging instructions](../build/README.md). Commit the matching wrapper before tagging the release. Attach the final installer and checksums to a draft, then publish it as the latest stable release.
+4. Follow the [signed build and acceptance instructions](../build/README.md#signed-builds). Run `build/Verify-PublicRelease.ps1` against the exact final installer and signed payload. Resolve every failure before tagging or publishing.
+5. Commit the matching wrapper before tagging the release. Attach the verified installer and checksums to a draft, then publish it as the latest stable release. Keep the CLI and WinGet manifests pinned to the last public installer until the final candidate is ready.
 
 ## Publishing the CLI
 

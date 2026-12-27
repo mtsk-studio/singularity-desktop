@@ -1,5 +1,24 @@
 # Singularity validation
 
+## Windows 11 and hosted checks on 2026-12-27 and 2026-12-28
+
+These results apply to [628a639](https://github.com/mtsk-studio/singularity-desktop/commit/628a6390a05478cbf678d49fe7b6491db8d31e3c), an **unreleased** build that still reported 1.2.1. Its unsigned installer had SHA-256 `BDCC554A16B68C2406A8B6EC4801BA3B5E333DE93D0332351D3F4DAF8EA206D7`. A version change or signing produces a different installer that needs separate acceptance.
+
+On Windows 11 x64 build 26300 with Intel UHD Graphics, one 1920 × 1080 display and free icon placement, the installed application rendered behind Explorer. Three comparisons of the unobstructed central area used 3,013 visible sample points with an 850 ms wait between measurements. The measurements confirm motion and do not measure frame rate.
+
+| View | Changed samples | Manual mouse drag in Eject mode |
+| --- | --- | --- |
+| Top | 2,698 / 2,697 / 2,721 | Absorbed, hidden and ejected after 8 seconds |
+| Edge | 529 / 558 / 530 | Absorbed, hidden and ejected after 7 seconds |
+
+Each temporary file returned visibly with its contents intact. The log distinguished the drag from automatic clearance. Both recovery journals cleared. The original wallpaper and five icon positions matched after shutdown. All 3,976 restored profile files matched the backup by SHA-256.
+
+- Replacing the running public 1.2.1 build retained Top View, Eject mode and icon volume. Removal with settings retained and reinstallation passed. The original startup rollback file was preserved.
+- Separate capture checks measured nonzero process audio in both views. Hardware checks on Intel UHD Graphics and NVIDIA Quadro P520 passed video, pause, resume, static and procedural rendering. Software rendering passed video and static checks.
+- The [Windows build](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52150773116) passed 34 tests and verified 47 media hashes. All six [Server 2022](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52151168223) and [Server 2025](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52151163328) jobs passed on that installer. Each OS covered a clean install, upgrade from 1.2.0 and replacement of 1.2.1. Clean jobs exercised wallpaper startup without preparing Explorer's background layer.
+
+Earlier motion failures below refer to the builds named in each section. See [public release requirements](../build/README.md#signed-builds) for the remaining checks, including mixed-DPI displays and trusted signing.
+
 ## Unreleased Windows 11 checks on 2026-12-27
 
 The candidate was built from `ecc1a82` on Windows 11 Pro x64 build 26300 with .NET SDK 10.0.405. Subsequent documentation changes do not change the application binary.

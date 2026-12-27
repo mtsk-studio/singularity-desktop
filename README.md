@@ -77,6 +77,7 @@ You can keep or delete your settings and presets. Removing the shared startup se
 
 - [Build from source](build/README.md)
 - [Technical guide](docs/TECHNICAL.md)
+- [Windows test results and coverage](docs/VALIDATION.md)
 - [Contributing](CONTRIBUTING.md)
 - [Report a security issue](SECURITY.md)
 
