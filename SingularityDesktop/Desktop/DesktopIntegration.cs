@@ -7,12 +7,7 @@ namespace SingularityDesktop;
 
 internal static partial class DesktopIntegration
 {
-    internal static string Root =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Singularity",
-            "DesktopIntegration"
-        );
+    internal static string Root => Path.Combine(Program.ProfileRoot, "DesktopIntegration");
     const string BinKey =
         @"Software\Microsoft\Windows\CurrentVersion\Explorer\CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run",

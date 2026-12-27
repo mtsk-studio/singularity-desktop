@@ -20,8 +20,7 @@ internal static class RendererEnvironment
     internal static Task<CoreWebView2Environment> Create(string adapter, bool isolated = false)
     {
         var data = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Singularity",
+            Program.ProfileRoot,
             isolated ? "WebView2DevourTest" : "WebView2Shared-" + Key(adapter)
         );
         return CoreWebView2Environment.CreateAsync(

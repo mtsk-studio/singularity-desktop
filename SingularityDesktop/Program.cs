@@ -8,7 +8,10 @@ namespace SingularityDesktop;
 
 static class Program
 {
-    internal static string DataRoot { get; private set; } = AppContext.BaseDirectory;
+    // All application data belongs to one profile, including recovery and WebView.
+    // A separate validation host can use its own working directory without loading user data.
+    internal static string ProfileRoot { get; private set; } = AppContext.BaseDirectory;
+    internal static string DataRoot => Path.Combine(ProfileRoot, "Settings");
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern uint RegisterWindowMessage(string name);
@@ -37,10 +40,9 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        DataRoot = Path.Combine(
+        ProfileRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Singularity",
-            "Settings"
+            "Singularity"
         );
         // Guard processes must finish recovery even during maintenance. Other launches
         // must not recreate settings or logs while the uninstaller is deleting them.
