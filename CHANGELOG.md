@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Icon capture now detects incompatible Explorer placement settings before moving an icon and verifies its position again before completing the action.
+- A failed audio device can reopen on the next icon sound after the device becomes available.
+- Switching views isolates delayed media notifications from the previous video. Repeated video timestamps no longer mask a stalled stream.
+
 ## [1.2.1](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.1) — 2026-12-14
 
 ### Added

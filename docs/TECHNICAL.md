@@ -6,14 +6,17 @@
 | --- | --- |
 | `SingularityDesktop/Program.cs` | Process entry, single instance, recovery and maintenance arguments |
 | `Configuration/Config.cs` | Preferences, version migration, preview snapshots and last-good recovery |
-| `MainForm.cs` and `Desktop/MainForm.*.cs` | Settings, tray, timers, display lifecycle, gestures, recovery, Studio and Devour |
-| `Controls/` | Sliders, overlay handles and caption controls |
+| `Desktop/MainForm.cs` and `Desktop/Lifecycle/` | Form composition, activation, startup, shutdown, tray and timers |
+| `Desktop/Sidebar/`, `Controls/` and `Studio/` | Settings panels, reusable controls, shortcuts, visual presets and per-display editing |
+| `Desktop/Capture/` and `Desktop/RecycleBin/` | Gestures, placement, recovery journal and optional Recycle Bin integration |
+| `Interop/` | Native Windows and Explorer interfaces, input and icon positioning |
+| `Effects/Devour/` and `Effects/WindowClose/` | Desktop and window animations, restoration and audio |
 | `Rendering/Scene.cs` and `Rendering/Wallpaper.cs` | Per-display state packets and render budget |
-| `NativeWallpaperHost.cs` and `NativeGpuVideo/` | Direct3D 11, Media Foundation, HLSL and cinematic composition |
-| `AdaptiveWallpaperHost.cs` and `StandaloneHost.cs` | Renderer selection, native recovery and WebView2 compatibility |
-| `UpdateController.cs` and `UpdateCache.cs` | Release checks, download verification and cleanup |
+| `Rendering/Direct3D/` and `NativeGpuVideo/` | Direct3D 11, Media Foundation, HLSL and cinematic composition |
+| `Rendering/AdaptiveWallpaperHost.cs`, `Rendering/WebView/` and `WebWallpaper/` | Renderer selection, native recovery, WebView2 compatibility and assets |
+| `Maintenance/Updates/` | Release checks, download verification and cleanup |
 
-The registered update scope and tray command live in `InstalledCopy.cs`. Recovery preflight, startup ownership and profile cleanup live in `Removal.cs`.
+The registered update scope and tray command live in `Maintenance/InstalledCopy.cs`. Recovery preflight, startup ownership and profile cleanup live in `Maintenance/Removal.cs`.
 
 Paths without a repository folder are relative to `SingularityDesktop/`. The partial form files share a single instance. MainForm owns the UI and routes input, while each connected display owns its renderer. Startup marker files are created by the publish script. Direct builds without these markers use WebView2.
 
