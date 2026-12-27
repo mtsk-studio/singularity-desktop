@@ -21,6 +21,13 @@ Windows x64 build 26300, .NET SDK 10.0.405. The public installer and the local c
 
 No clean install, upgrade, real uninstall, interactive UI test, desktop crash recovery, mixed-DPI test, full renderer matrix or compiler license acceptance was performed for 1.2.1. The earlier observations below concern older builds.
 
+### Follow-up integrity and refactoring checks
+
+- After composite approval, the distribution check verified 47 hashes with zero entries pending. The public release gate still returned exit code 2 for missing signatures, publisher pin and acceptance evidence.
+- Compared Git objects against tag `v1.2.1` for all 55 media files and 22 compiled shaders, including documentation artwork. Decoded 28 WAVs, six MP4s and two WebMs with FFmpeg error checking. Loaded all raster image frames and icon sizes, parsed the SVG and decompressed all 144 window-close frames with exact size and end checks.
+- After splitting the form and renderer files, the 21 tests and native renderer checks with `-SkipVideo` passed again. The extracted browser scripts reconstructed the original inline logic exactly apart from trailing whitespace.
+- A separate local Windows check used an isolated temporary data directory. The offscreen settings form contained 126 controls. All seven groups opened and collapsed, and changing the Edge rotation slider updated the setting and label. A temporary WebView2 host with the production resource restrictions loaded Edge and Top with the extracted functions available and no reported page errors. This did not exercise a live wallpaper or installer.
+
 ## Historical 1.2.0 validation
 
 These results summarize local checks on the Windows renderer and installer. See the [release](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.0) for the public binary and its SHA-256 checksum.
