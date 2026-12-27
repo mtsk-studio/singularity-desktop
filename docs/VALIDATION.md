@@ -8,7 +8,7 @@ Windows x64 build 26300, .NET SDK 10.0.405. The public installer and the local c
 
 - Built the application in a clean checkout of tag [v1.2.1](https://github.com/mtsk-studio/singularity-desktop/releases/tag/v1.2.1) at `12f6166` with `dotnet build SingularityDesktop/SingularityDesktop.csproj -c Release -r win-x64 --nologo -warnaserror`. The build reported zero warnings and zero errors.
 - Downloaded the installer and checksum file from that release. Both SHA-256 values matched GitHub asset metadata. The 265,606,388-byte installer matched the checksum file, with SHA-256 `87712A0CA54B979EE8E7BE4B46E5716D383B7ED1F53302A6393270FB843FF01D`.
-- Ran `build/Test-Distribution.ps1 -Installer` against that download using the revised checkout. The embedded product version, size and SHA-256 matched the 1.2.1 package pins. Windows Authenticode reported `NotSigned`. Setup was never launched.
+- Ran `build/Test-Distribution.ps1 -Installer` against that download using the revised checkout. The embedded product version, size and SHA-256 matched the 1.2.1 package pins. Windows Authenticode reported `NotSigned`. This initial check did not launch setup.
 
 ### Revised source
 
@@ -16,10 +16,10 @@ Windows x64 build 26300, .NET SDK 10.0.405. The public installer and the local c
 - All 47 media hashes matched. For the six speed variants of each restoration mix, decoded PCM matched its own master over 0–8.2 seconds for Sound 1 and 3–5 seconds for Sound 2. The 14 files were pending review at that commit.
 - Recompiled 22 shaders without a tracked bytecode change. Ran `NativeGpuVideo/Verify-NativeRenderer.ps1 -SkipVideo`. The reference comparisons, 156 icon trajectories, hardware rendering checks, offscreen cinematic checks and 2160, 4320 and 8640 square tiled frames passed. The tiled output was downsampled to 720 square. Video playback benchmarks were skipped.
 - `build/Build-Local.ps1` published a self-contained win-x64 build and built both startup binaries. The startup token policy self-test passed. Inno Setup 6.7.3 produced an unsigned 1.2.1 installer (265,644,903 bytes). Checked the packaged license and matched SHA-256 `86E057A19D7F6F4B45CB1A7E3DB8D7EA985BE69DA12C3EC8FFAE0F1B1E4157A4` against the locally generated checksum.
-- Parsed the PowerShell scripts and linted the build workflow with actionlint. The verification helper accepted a timestamped Microsoft .NET binary copied to a temporary uninstaller filename and rejected a different expected publisher. A compiler probe confirmed that a failing uninstaller signing callback blocks compilation. No publisher signing or hosted Actions run was performed.
+- Parsed the PowerShell scripts and linted the build workflow with actionlint. The verification helper accepted a timestamped Microsoft .NET binary copied to a temporary uninstaller filename and rejected a different expected publisher. A compiler probe confirmed that a failing uninstaller signing callback blocks compilation. These local checks did not perform publisher signing.
 - `Verify-PublicRelease.ps1` with the public installer, local payload and no publisher pin or acceptance record returned exit code 2. The initial run flagged audio approval, publisher signatures, the verified uninstaller and acceptance evidence. After maintainer authorization and a check of the credited license listings, the 14 composite audio entries were approved for use in Singularity. No audio bytes changed.
 
-No clean install, upgrade, real uninstall, interactive UI test, desktop crash recovery, mixed-DPI test, full renderer matrix or compiler license acceptance was performed for 1.2.1. The earlier observations below concern older builds.
+The local checks did not establish compiler license acceptance or public release readiness.
 
 ### Follow-up integrity and refactoring checks
 
@@ -27,6 +27,26 @@ No clean install, upgrade, real uninstall, interactive UI test, desktop crash re
 - Compared Git objects against tag `v1.2.1` for all 55 media files and 22 compiled shaders, including documentation artwork. Decoded 28 WAVs, six MP4s and two WebMs with FFmpeg error checking. Loaded all raster image frames and icon sizes, parsed the SVG and decompressed all 144 window-close frames with exact size and end checks.
 - After splitting the form and renderer files, the 21 tests and native renderer checks with `-SkipVideo` passed again. The extracted browser scripts reconstructed the original inline logic exactly apart from trailing whitespace.
 - A separate local Windows check used an isolated temporary data directory. The offscreen settings form contained 126 controls. All seven groups opened and collapsed, and changing the Edge rotation slider updated the setting and label. A temporary WebView2 host with the production resource restrictions loaded Edge and Top with the extracted functions available and no reported page errors. This did not exercise a live wallpaper or installer.
+
+### Installed application on disposable Windows machines
+
+The [Windows build at `677b0bf`](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52099951808) produced an unsigned 1.2.1 installer with SHA-256 `98B663105A8532EAEFC104EF6B609B70E15B48FE1F4820BD61FBBB17C32C1C9F`. The manual [installed Windows workflow](../.github/workflows/installed-windows.yml) checks the installer checksum and the full source revision in the installed DLL. It uses disposable GitHub-hosted VMs. Keep the hosted-runner guard in place.
+
+The [Windows Server 2025 run](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52103144148) passed all three per-user installation and removal steps. Its separate visible-motion checks failed.
+
+| Scenario | Observed result |
+| --- | --- |
+| Clean profile | Setup succeeded. Cancelling removal kept the same responsive process. Confirmed removal cleared settings and logs, preserved the test backup and restored a custom wallpaper. |
+| Running public 1.2.0 | Setup closed and restarted the app, preserving Top View. A downgrade attempt returned exit 7 and kept the running 1.2.1 app. |
+| Running public 1.2.1 | Same-version replacement changed the installed revision from `da32f4c` to `677b0bf` and restored the running app with Top View selected. |
+
+The tests exercised all seven settings sections, view changes, wallpaper deactivation and reactivation, silent removal and reinstallation. They verified 44 installed media hashes and both extracted JavaScript files. After removal, the registered application, program folder and shortcut group were gone. The original image was active according to Windows IDesktopWallpaper. An earlier check found a difference in the raw wallpaper registry path.
+
+On Server 2025 the public builds and revised build all submitted DXGI Present events, but desktop sampling detected no motion within Edge or Top View. The runner used the Microsoft Basic Render Driver. The measurements do not distinguish a capture limitation from a display problem shared by all three builds.
+
+On [Windows Server 2022](https://github.com/mtsk-studio/singularity-desktop/actions/runs/52106456182), all three installation and removal steps passed again. The clean install showed motion in both views. On both upgrade machines, Top View showed motion and Edge View had zero changed samples before and after setup. These results do not establish a regression from the refactor or full graphics parity.
+
+A separate offline Windows 11 Sandbox blocked all three unsigned installers under Application Control before setup began. Windows protections were left in place. Client Windows playback on a physical GPU, sign-in startup, all-users installation, crash recovery, mixed DPI, full renderer coverage and publisher signing remain unverified for this candidate.
 
 ## Historical 1.2.0 validation
 
