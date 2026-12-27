@@ -64,6 +64,7 @@ public class ProfileTests : IDisposable
     [InlineData("Settings/export.json")]
     [InlineData("Settings/parked-icon.json")]
     [InlineData("DesktopIntegration/wallpaper-original.json")]
+    [InlineData("DesktopIntegration/fallback-personal.png")]
     [InlineData("Settings/Updates/custom/Singularity-Setup.exe")]
     [InlineData("WebView2/notes.txt")]
     public void UnsafePurgeLeavesAllFilesIntact(string relative)
@@ -73,6 +74,27 @@ public class ProfileTests : IDisposable
         Assert.Throws<IOException>(() => Removal.Purge(root.FullName));
         Assert.Equal("keep", File.ReadAllText(extra));
         Assert.True(File.Exists(Settings));
+    }
+
+    [Fact]
+    public void WallpaperCleanupOnlyRemovesUnprotectedGeneratedImages()
+    {
+        string folder = Path.Combine(root.FullName, "DesktopIntegration");
+        string personal = Put("DesktopIntegration/fallback-personal.png", "keep");
+        string invalid = Put($"DesktopIntegration/fallback-{new string('z', 32)}.png", "keep");
+        string active = Put($"DesktopIntegration/fallback-{Guid.NewGuid():N}.png", "active");
+        string obsolete = Put($"DesktopIntegration/fallback-{Guid.NewGuid():N}.png", "obsolete");
+        Assert.False(DesktopIntegration.IsGeneratedFallback(folder, personal));
+        Assert.False(DesktopIntegration.IsGeneratedFallback(folder, invalid));
+        Assert.False(DesktopIntegration.IsGeneratedFallback(folder, null));
+        Assert.False(DesktopIntegration.IsGeneratedFallback(root.FullName, active));
+
+        // Keep the active path even when the journal uses a different slash and case.
+        DesktopIntegration.CleanFallbacks(folder, [active.ToUpperInvariant(), null, ""]);
+        Assert.Equal("keep", File.ReadAllText(personal));
+        Assert.Equal("keep", File.ReadAllText(invalid));
+        Assert.Equal("active", File.ReadAllText(active));
+        Assert.False(File.Exists(obsolete));
     }
 
     [Fact]

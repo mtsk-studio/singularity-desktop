@@ -109,10 +109,20 @@ internal static partial class DesktopIntegration
         Write(WallpaperJournal, records);
     }
 
-    static bool Owned(string? path) =>
-        path != null
-        && Path.GetDirectoryName(path)?.Equals(Root, StringComparison.OrdinalIgnoreCase) == true
-        && Path.GetFileName(path).StartsWith("fallback-", StringComparison.OrdinalIgnoreCase);
+    static bool Owned(string? path) => IsGeneratedFallback(Root, path);
+
+    internal static bool IsGeneratedFallback(string directory, string? path)
+    {
+        if (!string.Equals(Path.GetDirectoryName(path), directory, StringComparison.OrdinalIgnoreCase))
+            return false;
+        const string prefix = "fallback-";
+        const string suffix = ".png";
+        string name = Path.GetFileName(path)!;
+        return name.Length == prefix.Length + 32 + suffix.Length
+            && name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            && name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+            && Guid.TryParseExact(name.AsSpan(prefix.Length, 32), "N", out _);
+    }
 
     [DllImport("user32.dll", SetLastError = true)]
     static extern IntPtr OpenInputDesktop(
@@ -178,18 +188,27 @@ internal static partial class DesktopIntegration
 
         // Other displays or shutdown can change the journal during the wait.
         var protectedFiles = ReadBackups()
-            .Select(x => x.Applied)
+            .SelectMany(x => new[] { x.Original, x.Applied })
+            .Append(previous)
+            .Append(path);
+        CleanFallbacks(Root, protectedFiles);
+        return path;
+    }
+
+    internal static void CleanFallbacks(string directory, IEnumerable<string?> protectedFiles)
+    {
+        var keep = protectedFiles
+            .Where(file => !string.IsNullOrWhiteSpace(file))
+            .Select(file => Path.GetFullPath(file!))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        protectedFiles.Add(previous);
-        protectedFiles.Add(path);
-        foreach (var f in Directory.GetFiles(Root, "fallback-*.png"))
-            if (!protectedFiles.Contains(f))
+        foreach (var f in Directory.GetFiles(directory, "fallback-*.png"))
+            if (IsGeneratedFallback(directory, f) && !keep.Contains(Path.GetFullPath(f)))
                 try
                 {
-                    File.Delete(f);
+                    if ((File.GetAttributes(f) & FileAttributes.ReparsePoint) == 0)
+                        File.Delete(f);
                 }
                 catch { }
-        return path;
     }
 
     internal static async Task ConfirmFallbackAsync(Func<bool> isCurrent, Func<int, Task> delay)
