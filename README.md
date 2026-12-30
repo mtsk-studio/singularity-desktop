@@ -4,9 +4,9 @@
 
 <h1 align="center">Singularity</h1>
 
-<p align="center">
-  <a href="https://github.com/mtsk-studio/singularity-desktop/releases/latest"><img src="docs/media/singularity-banner-animated.webp" alt="Singularity  -  Interactive Desktop. Bring the gravity of a black hole to your Windows desktop." width="100%"></a>
-</p>
+<a href="https://github.com/mtsk-studio">
+  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/singularity-cover-animated.webp" width="100%" alt="04 / MTSK Studio — Singularity · Interactive desktop">
+</a>
 
 <p align="center">
   <a href="#install"><b>Install</b></a> ·
